@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Panorama 360° — Accès Privé</title>
+  <script src="./supabase.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #080a0f; color: #eef3fa; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; touch-action: none; }
+    canvas { display: block; width: 100vw; height: 100vh; cursor: grab; }
+    canvas:active { cursor: grabbing; }
+    .topbar {
+      position: fixed; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px;
+      display: flex; flex-direction: column; gap: 8px; pointer-events: none; z-index: 20;
+    }
+    .toprow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .pill {
+      pointer-events: auto; display: inline-flex; align-items: center; gap: 8px;
+      padding: 7px 13px; border-radius: 22px;
+      background: rgba(14, 18, 26, 0.8); backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.16);
+      color: #eef3fa; text-decoration: none; font-size: 13px; font-weight: 700;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+    }
+    .pill:hover { border-color: rgba(255, 130, 45, 0.75); }
+    .badge { color: #ff9d52; }
+    .nav-strip {
+      pointer-events: auto; display: flex; gap: 6px; overflow-x: auto; padding: 2px 0; scrollbar-width: none;
+      touch-action: pan-x;
+    }
+    .nav-strip::-webkit-scrollbar { display: none; }
+    .nav-chip {
+      flex: 0 0 auto; padding: 6px 12px; border-radius: 16px;
+      background: rgba(14, 18, 26, 0.74); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.15);
+      color: #c8d6e8; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .nav-chip.active {
+      background: rgba(255, 115, 29, 0.92); border-color: rgba(255, 157, 82, 0.95); color: #fff; font-weight: 700;
+    }
+    .panel {
+      position: fixed; left: 50%; transform: translateX(-50%);
+      bottom: max(14px, env(safe-area-inset-bottom));
+      width: min(560px, calc(100vw - 24px));
+      padding: 12px 14px; border-radius: 18px;
+      background: rgba(14, 18, 26, 0.82); backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.15);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+      display: flex; flex-direction: column; gap: 10px; z-index: 20;
+    }
+    .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      padding: 7px 13px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.08); color: #fff; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .btn.active { background: rgba(255, 115, 29, 0.9); border-color: rgba(255, 157, 82, 0.9); }
+    .slider-wrap { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 150px; font-size: 12px; color: #b7c5d8; }
+    .slider-wrap label { white-space: nowrap; font-weight: 600; }
+    .slider-wrap input[type=range] { flex: 1; accent-color: #ff731d; height: 6px; }
+    .slider-wrap span { min-width: 38px; text-align: right; color: #fff; font-variant-numeric: tabular-nums; font-weight: 700; }
+    .loader-pill {
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      padding: 12px 18px; border-radius: 16px; background: rgba(14, 18, 26, 0.9);
+      border: 1px solid rgba(255,255,255,0.18); font-size: 13.5px; font-weight: 700; z-index: 30;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gl"></canvas>
+  <div id="loaderPill" class="loader-pill">Chargement du panorama 360° HD…</div>
+
+  <div class="topbar">
+    <div class="toprow">
+      <a class="pill" href="index.html">← Accueil</a>
+      <div class="pill"><span class="badge">360°</span> <span id="roomTitleLbl">…</span></div>
+    </div>
+    <div id="navStrip" class="nav-strip"></div>
+  </div>
+
+  <div class="panel">
+    <div class="row">
+      <button id="btnPlay" class="btn active">⏸ Pause 360°</button>
+      <button id="btnDir" class="btn" title="Inverser le sens">↻ Sens</button>
+      <button id="btnReset" class="btn" title="Recentrer la vue">⌖ Centrer</button>
+    </div>
+    <div class="row">
+      <div class="slider-wrap">
+        <label for="rngSpeed">Vitesse</label>
+        <input id="rngSpeed" type="range" min="0" max="40" step="1" value="10" />
+        <span id="valSpeed">10°/s</span>
+      </div>
+      <div class="slider-wrap">
+        <label for="rngZoom">Zoom</label>
+        <input id="rngZoom" type="range" min="32" max="105" step="1" value="75" />
+        <span id="valZoom">75°</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("gl");
+    const gl = canvas.getContext("webgl", { antialias: true, preserveDrawingBuffer: false })
+            || canvas.getContext("experimental-webgl");
+    const maxTexSize = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096;
+
+    const vsSrc = `attribute vec2 aPos; varying vec2 vUv; void main() { vUv = aPos; gl_Position = vec4(aPos, 0.0, 1.0); }`;
+    const fsSrc = `
+      precision highp float;
+      varying vec2 vUv;
+      uniform sampler2D uTex;
+      uniform float uYaw, uPitch, uFov, uAspect;
+      const float PI = 3.14159265359;
+      void main() {
+        float tanHalf = tan(uFov * 0.5);
+        vec3 dir = normalize(vec3(vUv.x * uAspect * tanHalf, vUv.y * tanHalf, 1.0));
+        float cp = cos(uPitch), sp = sin(uPitch);
+        dir = vec3(dir.x, cp * dir.y - sp * dir.z, sp * dir.y + cp * dir.z);
+        float cy = cos(uYaw), sy = sin(uYaw);
+        dir = vec3(cy * dir.x + sy * dir.z, dir.y, -sy * dir.x + cy * dir.z);
+        float lon = atan(dir.x, dir.z);
+        float lat = asin(clamp(dir.y, -1.0, 1.0));
+        vec2 uv = vec2(0.5 + lon / (2.0 * PI), 0.5 - lat / PI);
+        gl_FragColor = texture2D(uTex, uv);
+      }`;
+
+    function compile(t, s) { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); return sh; }
+    const prog = gl.createProgram();
+    gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSrc));
+    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fsSrc));
+    gl.linkProgram(prog);
+    gl.useProgram(prog);
+
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+    const locPos = gl.getAttribLocation(prog, "aPos");
+    gl.enableVertexAttribArray(locPos);
+    gl.vertexAttribPointer(locPos, 2, gl.FLOAT, false, 0, 0);
+
+    const uYaw = gl.getUniformLocation(prog, "uYaw");
+    const uPitch = gl.getUniformLocation(prog, "uPitch");
+    const uFov = gl.getUniformLocation(prog, "uFov");
+    const uAspect = gl.getUniformLocation(prog, "uAspect");
+
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+
+    let yaw = 0.0, pitch = 0.0, fovDeg = 75.0;
+    let playing = true, dirSign = 1, speedDeg = 10;
+    let dragging = false, lastX = 0, lastY = 0, pinchDist = 0;
+    let texReady = false;
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    let lastT = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.1, (now - lastT) / 1000);
+      lastT = now;
+      if (texReady) {
+        if (playing && !dragging) yaw += (speedDeg * Math.PI / 180) * dirSign * dt;
+        gl.uniform1f(uYaw, yaw);
+        gl.uniform1f(uPitch, pitch);
+        gl.uniform1f(uFov, fovDeg * Math.PI / 180);
+        gl.uniform1f(uAspect, canvas.width / Math.max(1, canvas.height));
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+
+    canvas.addEventListener("mousedown", (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+    window.addEventListener("mouseup", () => { dragging = false; });
+    window.addEventListener("mousemove", (e) => {
+      if (!dragging) return;
+      const sens = (fovDeg / 75) * 0.0038;
+      yaw -= (e.clientX - lastX) * sens;
+      pitch = Math.max(-1.45, Math.min(1.45, pitch + (e.clientY - lastY) * sens));
+      lastX = e.clientX; lastY = e.clientY;
+    });
+    canvas.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      fovDeg = Math.max(32, Math.min(105, fovDeg + (e.deltaY > 0 ? 4 : -4)));
+      document.getElementById("rngZoom").value = Math.round(fovDeg);
+      document.getElementById("valZoom").textContent = Math.round(fovDeg) + "°";
+    }, { passive: false });
+
+    canvas.addEventListener("touchstart", (e) => {
+      if (e.touches.length === 1) {
+        dragging = true; lastX = e.touches[0].clientX; lastY = e.touches[0].clientY;
+      } else if (e.touches.length === 2) {
+        dragging = false;
+        pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      }
+    }, { passive: true });
+    canvas.addEventListener("touchmove", (e) => {
+      if (e.touches.length === 1 && dragging) {
+        const sens = (fovDeg / 75) * 0.0042;
+        yaw -= (e.touches[0].clientX - lastX) * sens;
+        pitch = Math.max(-1.45, Math.min(1.45, pitch + (e.touches[0].clientY - lastY) * sens));
+        lastX = e.touches[0].clientX; lastY = e.touches[0].clientY;
+      } else if (e.touches.length === 2 && pinchDist > 0) {
+        const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+        fovDeg = Math.max(32, Math.min(105, fovDeg * (pinchDist / Math.max(1, d))));
+        pinchDist = d;
+        document.getElementById("rngZoom").value = Math.round(fovDeg);
+        document.getElementById("valZoom").textContent = Math.round(fovDeg) + "°";
+      }
+    }, { passive: true });
+    canvas.addEventListener("touchend", () => { dragging = false; pinchDist = 0; });
+
+    const btnPlay = document.getElementById("btnPlay");
+    btnPlay.addEventListener("click", () => {
+      playing = !playing;
+      btnPlay.textContent = playing ? "⏸ Pause 360°" : "▶ Tourner 360°";
+      btnPlay.classList.toggle("active", playing);
+    });
+    document.getElementById("btnDir").addEventListener("click", () => { dirSign *= -1; });
+    document.getElementById("btnReset").addEventListener("click", () => { yaw = 0; pitch = 0; fovDeg = 75; document.getElementById("rngZoom").value = 75; document.getElementById("valZoom").textContent = "75°"; });
+    document.getElementById("rngSpeed").addEventListener("input", (e) => {
+      speedDeg = Number(e.target.value);
+      document.getElementById("valSpeed").textContent = speedDeg + "°/s";
+    });
+    document.getElementById("rngZoom").addEventListener("input", (e) => {
+      fovDeg = Number(e.target.value);
+      document.getElementById("valZoom").textContent = fovDeg + "°";
+    });
+
+    // Authenticated Supabase loader
+    const sb = window.supabase.createClient("https://xdtmhigtcmvkkyhnjxkv.supabase.co", "sb_publishable_OsXSTmrQWZtqqHIu431YEQ_m5AbzMC7", {
+      auth: { persistSession: true, autoRefreshToken: true }
+    });
+    let panosList = [];
+    const signedPanoCache = {};
+    const loaderPill = document.getElementById("loaderPill");
+
+    async function loadRoom(slug) {
+      const room = panosList.find((p) => p.slug === slug) || panosList[0];
+      if (!room) return;
+      history.replaceState(null, "", `?room=${encodeURIComponent(room.slug)}`);
+      document.getElementById("roomTitleLbl").textContent = room.title;
+      document.title = room.title + " — Panorama 360°";
+      document.querySelectorAll(".nav-chip").forEach((c) => c.classList.toggle("active", c.dataset.slug === room.slug));
+
+      loaderPill.textContent = "Chargement de " + room.title + " (32 MP)…";
+      loaderPill.style.display = "block";
+
+      let url = signedPanoCache[room.panoPath];
+      if (!url) {
+        const { data, error } = await sb.storage.from("maison-private").createSignedUrl(room.panoPath, 7200);
+        if (error || !data?.signedUrl) {
+          loaderPill.textContent = "Erreur : " + (error?.message || "URL introuvable");
+          return;
+        }
+        url = data.signedUrl;
+        signedPanoCache[room.panoPath] = url;
+      }
+
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        let source = img;
+        if (img.width > maxTexSize || img.height > maxTexSize) {
+          const scale = Math.min(maxTexSize / img.width, maxTexSize / img.height);
+          const off = document.createElement("canvas");
+          off.width = Math.floor(img.width * scale);
+          off.height = Math.floor(img.height * scale);
+          off.getContext("2d").drawImage(img, 0, 0, off.width, off.height);
+          source = off;
+        }
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, source);
+        texReady = true;
+        yaw = 0; pitch = 0;
+        loaderPill.style.display = "none";
+      };
+      img.onerror = () => {
+        loaderPill.textContent = "Échec du téléchargement de l'image 360°.";
+      };
+      img.src = url;
+    }
+
+    (async () => {
+      const { data: { session } } = await sb.auth.getSession();
+      const loginTs = Number(localStorage.getItem("visite3d_login_ts") || "0");
+      if (!session || (loginTs > 0 && (Date.now() - loginTs) > 30 * 86400 * 1000)) {
+        location.replace("index.html");
+        return;
+      }
+      const { data: row, error } = await sb.from("tour_manifest").select("payload").eq("slug", "portal").single();
+      if (error || !row?.payload?.panos360) {
+        location.replace("index.html");
+        return;
+      }
+      panosList = row.payload.panos360;
+      const navStrip = document.getElementById("navStrip");
+      navStrip.innerHTML = "";
+      for (const p of panosList) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "nav-chip";
+        btn.dataset.slug = p.slug;
+        btn.textContent = p.title;
+        btn.addEventListener("click", () => loadRoom(p.slug));
+        navStrip.appendChild(btn);
+      }
+      const initialSlug = new URLSearchParams(location.search).get("room") || panosList[0].slug;
+      await loadRoom(initialSlug);
+    })();
+  </script>
+</body>
+</html>

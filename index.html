@@ -1,0 +1,1029 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Visite Virtuelle 3D — Accès Privé</title>
+  <script src="./supabase.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    :root {
+      --bg0: #080a0f;
+      --bg1: #0f1522;
+      --card: rgba(255, 255, 255, 0.055);
+      --border: rgba(255, 255, 255, 0.13);
+      --accent: #ff731d;
+      --accent-soft: #ff9d52;
+      --txt: #eef3fa;
+      --muted: #9fb1cb;
+    }
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #1b2538 0%, #0d1119 62%, #07090e 100%);
+      color: var(--txt);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+      padding: max(18px, env(safe-area-inset-top)) 16px max(34px, env(safe-area-inset-bottom));
+    }
+    .hidden { display: none !important; }
+
+    /* ---- Auth Gate ---- */
+    .auth-shell {
+      min-height: calc(100vh - 56px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 430px;
+      padding: 28px 24px;
+      border-radius: 22px;
+      background: rgba(16, 22, 34, 0.84);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+    .auth-icon {
+      width: 48px; height: 48px;
+      border-radius: 14px;
+      background: rgba(255, 115, 29, 0.16);
+      border: 1px solid rgba(255, 157, 82, 0.45);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px; margin-bottom: 16px;
+    }
+    .auth-card h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+    .auth-sub { color: var(--muted); font-size: 13.5px; line-height: 1.5; margin-top: 6px; margin-bottom: 20px; }
+    .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+    .field label { font-size: 12.5px; font-weight: 600; color: #c8d6ea; }
+    .input-wrap { position: relative; display: flex; align-items: center; }
+    .field input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 13px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(8, 11, 18, 0.72);
+      color: #fff;
+      font-size: 15px;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .field input:focus {
+      border-color: var(--accent-soft);
+      box-shadow: 0 0 0 3px rgba(255, 115, 29, 0.22);
+    }
+    .otp-input {
+      text-align: center;
+      font-size: 26px !important;
+      font-weight: 800;
+      letter-spacing: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+    .eye-btn {
+      position: absolute; right: 10px;
+      background: none; border: none; color: var(--muted);
+      cursor: pointer; font-size: 16px; padding: 6px;
+    }
+    .btn-primary {
+      width: 100%;
+      padding: 12.5px 16px;
+      border-radius: 14px;
+      border: none;
+      background: linear-gradient(135deg, #ff7e29 0%, #f25c05 100%);
+      color: #fff;
+      font-size: 14.5px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 8px 22px rgba(255, 115, 29, 0.32);
+      transition: transform 0.12s, opacity 0.15s;
+    }
+    .btn-primary:active { transform: scale(0.98); }
+    .btn-primary:disabled { opacity: 0.55; cursor: wait; }
+    .btn-ghost {
+      background: none; border: none; color: var(--muted);
+      font-size: 12.5px; font-weight: 600; cursor: pointer;
+      text-decoration: underline; padding: 6px 4px;
+    }
+    .auth-actions-row {
+      display: flex; justify-content: space-between; align-items: center; margin-top: 12px;
+    }
+    .msg {
+      margin-top: 12px; padding: 10px 12px; border-radius: 11px;
+      font-size: 13px; line-height: 1.45;
+    }
+    .msg.err { background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.45); color: #fecaca; }
+    .msg.ok  { background: rgba(34, 197, 94, 0.14); border: 1px solid rgba(34, 197, 94, 0.4); color: #bbf7d0; }
+
+    /* ---- Portal Layout ---- */
+    .wrap { max-width: 1040px; margin: 0 auto; }
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; margin-bottom: 22px; padding-bottom: 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .brand h1 { font-size: clamp(21px, 4.4vw, 31px); font-weight: 800; letter-spacing: -0.02em; }
+    .brand p { color: var(--muted); font-size: 13.5px; margin-top: 4px; }
+    .user-box { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .user-pill {
+      padding: 6px 12px; border-radius: 18px;
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
+      font-size: 12px; color: #c7d5e8;
+    }
+    .logout-btn {
+      padding: 6px 12px; border-radius: 18px;
+      background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #fecaca; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .logout-btn:hover { background: rgba(239, 68, 68, 0.25); }
+
+    .section { margin-bottom: 34px; }
+    .sec-head { margin-bottom: 14px; }
+    .sec-head h2 { font-size: clamp(18px, 3.5vw, 22px); font-weight: 800; display: flex; align-items: center; gap: 8px; }
+    .sec-head p { color: var(--muted); font-size: 13px; margin-top: 3px; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(275px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      display: flex; flex-direction: column;
+      border-radius: 18px; overflow: hidden;
+      background: var(--card);
+      border: 1px solid var(--border);
+      text-decoration: none; color: inherit;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.38);
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .card:hover, .card:active {
+      transform: translateY(-3px);
+      border-color: rgba(255, 130, 45, 0.78);
+      box-shadow: 0 14px 36px rgba(255, 115, 29, 0.22);
+    }
+    .thumb {
+      position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #101521;
+    }
+    .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .badge {
+      position: absolute; top: 10px; left: 10px;
+      padding: 4px 10px; border-radius: 12px;
+      background: rgba(14, 18, 26, 0.8); backdrop-filter: blur(6px);
+      border: 1px solid rgba(255,255,255,0.2);
+      font-size: 11.5px; font-weight: 700; color: var(--accent-soft);
+    }
+    .card-body { padding: 14px 16px 17px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+    .card-title { font-size: 17px; font-weight: 700; }
+    .card-desc { font-size: 13px; color: #a8b7cc; line-height: 1.45; flex: 1; }
+    .cta {
+      margin-top: 9px; align-self: flex-start;
+      padding: 7px 14px; border-radius: 20px;
+      background: rgba(255, 115, 29, 0.9); color: #fff;
+      font-size: 12.5px; font-weight: 700;
+    }
+
+    /* ---- Custom HTML5 Cinema Video Player ---- */
+    .vid-tabs {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .vid-tab {
+      display: flex; align-items: center; gap: 11px;
+      padding: 9px 11px; border-radius: 15px;
+      background: rgba(255,255,255,0.045);
+      border: 1px solid rgba(255,255,255,0.12);
+      color: var(--txt); cursor: pointer; text-align: left;
+      transition: background 0.16s, border-color 0.16s;
+    }
+    .vid-tab:hover { background: rgba(255,255,255,0.08); }
+    .vid-tab.active {
+      background: rgba(255, 115, 29, 0.18);
+      border-color: rgba(255, 157, 82, 0.85);
+      box-shadow: 0 4px 18px rgba(255, 115, 29, 0.22);
+    }
+    .vid-tab img {
+      width: 74px; height: 44px; border-radius: 9px; object-fit: cover; flex-shrink: 0; background: #101521;
+    }
+    .vid-tab-info { min-width: 0; }
+    .vid-tab-title { font-size: 13.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .vid-tab-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+    .player-box {
+      border-radius: 20px; overflow: hidden;
+      background: rgba(12, 16, 25, 0.9);
+      border: 1px solid rgba(255,255,255,0.15);
+      box-shadow: 0 16px 44px rgba(0,0,0,0.5);
+    }
+    .video-stage {
+      position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000;
+    }
+    .video-stage video {
+      width: 100%; height: 100%; display: block; object-fit: contain; cursor: pointer;
+    }
+    .chapter-badge {
+      position: absolute; top: 12px; left: 12px;
+      padding: 6px 12px; border-radius: 16px;
+      background: rgba(12, 16, 24, 0.78); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.2);
+      font-size: 12.5px; font-weight: 700; color: #fff;
+      pointer-events: none;
+    }
+    .chapter-badge span { color: var(--accent-soft); }
+    .big-play {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(0,0,0,0.28);
+      cursor: pointer; transition: opacity 0.18s;
+    }
+    .big-play-circle {
+      width: 66px; height: 66px; border-radius: 50%;
+      background: rgba(255, 115, 29, 0.92);
+      border: 2px solid #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 26px; color: #fff; padding-left: 4px;
+      box-shadow: 0 8px 28px rgba(0,0,0,0.55);
+    }
+
+    .p-controls { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
+
+    /* Timeline with chapter markers */
+    .timeline-row { display: flex; align-items: center; gap: 10px; }
+    .time-txt {
+      font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
+      color: #cfdbe9; white-space: nowrap; min-width: 92px; text-align: right;
+    }
+    .scrub-wrap {
+      position: relative; flex: 1; height: 22px; display: flex; align-items: center;
+    }
+    .scrub-wrap input[type=range] {
+      width: 100%; accent-color: var(--accent); height: 6px; cursor: pointer; position: relative; z-index: 3;
+    }
+    .tick-layer {
+      position: absolute; left: 6px; right: 6px; top: 50%; transform: translateY(-50%);
+      height: 12px; pointer-events: none; z-index: 2;
+    }
+    .tick-dot {
+      position: absolute; top: 0; bottom: 0; width: 2px;
+      background: rgba(255, 190, 120, 0.8); border-radius: 1px;
+    }
+
+    .transport-row {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .btn-group { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+    .p-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      padding: 7px 12px; border-radius: 13px;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.07);
+      color: #fff; font-size: 12.5px; font-weight: 700;
+      cursor: pointer; text-decoration: none;
+      transition: background 0.14s, border-color 0.14s;
+    }
+    .p-btn:hover { background: rgba(255,255,255,0.14); }
+    .p-btn.active {
+      background: rgba(255, 115, 29, 0.9);
+      border-color: rgba(255, 175, 105, 0.95);
+    }
+    .p-btn.dl {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.4);
+      color: #bae6fd;
+    }
+    .p-btn.dl:hover { background: rgba(56, 189, 248, 0.24); }
+
+    /* Speed control row */
+    .speed-row {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      padding: 10px 12px; border-radius: 14px;
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.09);
+    }
+    .speed-lbl { font-size: 12px; font-weight: 700; color: var(--muted); margin-right: 2px; }
+    .spd-chip {
+      padding: 4px 9px; border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.15);
+      background: rgba(255,255,255,0.06);
+      color: #dce6f5; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .spd-chip.active {
+      background: var(--accent); border-color: var(--accent-soft); color: #fff;
+    }
+    .speed-slider-box {
+      display: flex; align-items: center; gap: 8px; flex: 1; min-width: 150px; margin-left: auto;
+    }
+    .speed-slider-box input[type=range] { flex: 1; accent-color: var(--accent); height: 5px; cursor: pointer; }
+    .speed-readout {
+      min-width: 46px; text-align: right; font-size: 12.5px; font-weight: 800;
+      color: var(--accent-soft); font-variant-numeric: tabular-nums;
+    }
+
+    /* Clickable room chapters */
+    .chapters-box { display: flex; flex-direction: column; gap: 7px; }
+    .chapters-lbl { font-size: 12px; font-weight: 700; color: var(--muted); }
+    .chapters-strip { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chap-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 11px; border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.15);
+      background: rgba(255,255,255,0.06);
+      color: #e4ecf8; font-size: 12px; font-weight: 600; cursor: pointer;
+      transition: background 0.14s, border-color 0.14s;
+    }
+    .chap-pill:hover { background: rgba(255,255,255,0.13); }
+    .chap-pill.active {
+      background: rgba(255, 115, 29, 0.88);
+      border-color: rgba(255, 185, 120, 0.95);
+      color: #fff; font-weight: 700;
+    }
+    .chap-time {
+      font-size: 11px; opacity: 0.82; font-variant-numeric: tabular-nums;
+    }
+
+    .tips {
+      margin-top: 12px; padding: 15px 17px; border-radius: 15px;
+      background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.09);
+      font-size: 13px; color: #b7c5d8; line-height: 1.6;
+    }
+    .tips strong { color: #fff; }
+    .tips ul { padding-left: 18px; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <!-- ================= 1. LOGIN GATE ================= -->
+  <div id="authShell" class="auth-shell">
+    <div class="auth-card">
+      <div class="auth-icon">🔒</div>
+      <h1>Visite Virtuelle 3D</h1>
+      <p id="authSubtitle" class="auth-sub">
+        Accès privé protégé. Saisissez votre adresse e-mail et le mot de passe d'invitation pour recevoir votre code d'accès.
+      </p>
+
+      <!-- Step 1: Email + Password -->
+      <form id="step1Form">
+        <div class="field">
+          <label for="inpEmail">Votre adresse e-mail</label>
+          <input id="inpEmail" type="email" required autocomplete="email" placeholder="prenom.nom@exemple.fr" />
+        </div>
+        <div class="field">
+          <label for="inpPass">Mot de passe d'accès</label>
+          <div class="input-wrap">
+            <input id="inpPass" type="password" required autocomplete="current-password" placeholder="••••••••" />
+            <button type="button" id="btnTogglePass" class="eye-btn" title="Afficher / masquer">👁</button>
+          </div>
+        </div>
+        <button id="btnSendCode" type="submit" class="btn-primary">Recevoir mon code par e-mail</button>
+      </form>
+
+      <!-- Step 2: 6-digit OTP -->
+      <form id="step2Form" class="hidden">
+        <div class="field">
+          <label for="inpCode">Code à 6 chiffres reçu par e-mail</label>
+          <input id="inpCode" class="otp-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" placeholder="000000" required />
+        </div>
+        <button id="btnVerifyCode" type="submit" class="btn-primary">Valider et ouvrir la visite</button>
+        <div class="auth-actions-row">
+          <button type="button" id="btnBackStep1" class="btn-ghost">← Changer d'e-mail</button>
+          <button type="button" id="btnResendCode" class="btn-ghost">Renvoyer un code</button>
+        </div>
+      </form>
+
+      <div id="authMsg" class="msg hidden"></div>
+    </div>
+  </div>
+
+  <!-- ================= 2. PRIVATE PORTAL ================= -->
+  <div id="portalWrap" class="wrap hidden">
+    <div class="topbar">
+      <div class="brand">
+        <h1 id="houseTitle">Visite Virtuelle 3D</h1>
+        <p id="houseSubtitle"></p>
+      </div>
+      <div class="user-box">
+        <span id="userEmailBadge" class="user-pill"></span>
+        <button id="btnLogout" type="button" class="logout-btn">Se déconnecter</button>
+      </div>
+    </div>
+
+    <!-- Section A: 3D Interactive Gaussian Splatting -->
+    <section class="section">
+      <div class="sec-head">
+        <h2>🏠 Visites 3D Interactives (Temps Réel)</h2>
+        <p>Déplacement libre à hauteur d'œil, double joystick, réglage d'altitude et repères au sol cliquables.</p>
+      </div>
+      <div id="grid3d" class="grid"></div>
+    </section>
+
+    <!-- Section B: Slowed Guided Videos + Custom HTML5 Player -->
+    <section class="section">
+      <div class="sec-head">
+        <h2>🎬 Visites Vidéo Guidées (Ralenties 2×)</h2>
+        <p>Lecteur HTML5 avec contrôle précis de la vitesse (0.25× à 2×), accès direct par pièce et téléchargement MP4.</p>
+      </div>
+
+      <div id="vidTabs" class="vid-tabs"></div>
+
+      <div class="player-box">
+        <div id="videoStage" class="video-stage">
+          <video id="mainVideo" playsinline preload="metadata"></video>
+          <div id="chapterOverlay" class="chapter-badge">📍 <span id="chapterOverlayTxt">—</span></div>
+          <div id="bigPlayOverlay" class="big-play">
+            <div class="big-play-circle">▶</div>
+          </div>
+        </div>
+
+        <div class="p-controls">
+          <div class="timeline-row">
+            <div class="scrub-wrap">
+              <div id="tickLayer" class="tick-layer"></div>
+              <input id="rngScrub" type="range" min="0" max="1000" value="0" step="1" />
+            </div>
+            <div id="timeReadout" class="time-txt">0:00 / 0:00</div>
+          </div>
+
+          <div class="transport-row">
+            <div class="btn-group">
+              <button id="btnBack5" type="button" class="p-btn" title="Reculer de 5 secondes">⏪ -5 s</button>
+              <button id="btnPlayPause" type="button" class="p-btn active">▶ Lecture</button>
+              <button id="btnFwd5" type="button" class="p-btn" title="Avancer de 5 secondes">+5 s ⏩</button>
+              <button id="btnLoop" type="button" class="p-btn" title="Lecture en boucle">🔁 Boucle</button>
+            </div>
+            <div class="btn-group">
+              <button id="btnFullscreen" type="button" class="p-btn" title="Plein écran">⛶ Plein écran</button>
+              <button id="btnDownloadMp4" type="button" class="p-btn dl" title="Télécharger la vidéo MP4">⬇ Télécharger MP4</button>
+            </div>
+          </div>
+
+          <div class="speed-row">
+            <span class="speed-lbl">Vitesse :</span>
+            <button type="button" class="spd-chip" data-spd="0.25">0.25×</button>
+            <button type="button" class="spd-chip" data-spd="0.5">0.5×</button>
+            <button type="button" class="spd-chip" data-spd="0.75">0.75×</button>
+            <button type="button" class="spd-chip active" data-spd="1">1×</button>
+            <button type="button" class="spd-chip" data-spd="1.25">1.25×</button>
+            <button type="button" class="spd-chip" data-spd="1.5">1.5×</button>
+            <button type="button" class="spd-chip" data-spd="2">2×</button>
+            <div class="speed-slider-box">
+              <input id="rngSpeed" type="range" min="0.25" max="2" step="0.05" value="1" />
+              <span id="spdReadout" class="speed-readout">1.00×</span>
+            </div>
+          </div>
+
+          <div class="chapters-box">
+            <div class="chapters-lbl">Accès direct par zone / pièce :</div>
+            <div id="chaptersStrip" class="chapters-strip"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section C: 7 HD 360° Panoramas -->
+    <section class="section">
+      <div class="sec-head">
+        <h2>🌐 Panoramas 360° Haute Définition par pièce (32 MP)</h2>
+        <p>Photos 360° ultra-nettes avec rotation automatique, zoom tactile et passage rapide d'une pièce à l'autre.</p>
+      </div>
+      <div id="gridPanos" class="grid"></div>
+    </section>
+
+    <div class="tips">
+      <strong>Astuces de navigation (Smartphone &amp; PC) :</strong>
+      <ul>
+        <li><strong>Visites 3D :</strong> touchez un anneau lumineux au sol (ou le nom d'une pièce en haut) pour vous y déplacer en douceur, puis laissez tourner le panorama 360° ou prenez la main au doigt / à la souris.</li>
+        <li><strong>Mode double joystick :</strong> ouvrez le menu en bas à droite de la vue 3D et activez <em>Commandes de jeu</em> (joystick gauche = marcher, joystick droit = orienter le regard).</li>
+        <li><strong>Vidéos :</strong> cliquez sur n'importe quelle pièce sous le lecteur pour sauter directement à son tour 360°, ou ralentissez encore à <code>0.5×</code> / <code>0.75×</code> pour observer un détail.</li>
+      </ul>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://xdtmhigtcmvkkyhnjxkv.supabase.co";
+    const PUBLISHABLE_KEY = "sb_publishable_OsXSTmrQWZtqqHIu431YEQ_m5AbzMC7";
+    const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+    const SIGNED_CACHE_KEY = "visite3d_signed_urls_v1";
+
+    const sb = window.supabase.createClient(SUPABASE_URL, PUBLISHABLE_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    });
+
+    const authShell = document.getElementById("authShell");
+    const portalWrap = document.getElementById("portalWrap");
+    const step1Form = document.getElementById("step1Form");
+    const step2Form = document.getElementById("step2Form");
+    const inpEmail = document.getElementById("inpEmail");
+    const inpPass = document.getElementById("inpPass");
+    const inpCode = document.getElementById("inpCode");
+    const authMsg = document.getElementById("authMsg");
+    const authSubtitle = document.getElementById("authSubtitle");
+
+    let pendingEmail = "";
+    let pendingPassword = "";
+    let otpMode = "custom_otp";
+    let manifestData = null;
+    let signedUrlMap = {};
+
+    function showMsg(text, isErr = true) {
+      authMsg.textContent = text;
+      authMsg.className = "msg " + (isErr ? "err" : "ok");
+    }
+    function hideMsg() { authMsg.className = "msg hidden"; }
+
+    document.getElementById("btnTogglePass").addEventListener("click", () => {
+      inpPass.type = inpPass.type === "password" ? "text" : "password";
+    });
+
+    async function callAuthGate(body, jwt = null) {
+      const headers = { "Content-Type": "application/json" };
+      if (jwt) headers["Authorization"] = "Bearer " + jwt;
+      const res = await fetch(SUPABASE_URL + "/functions/v1/auth-gate", {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => ({}));
+      return { ok: res.ok, status: res.status, data };
+    }
+
+    step1Form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideMsg();
+      const btn = document.getElementById("btnSendCode");
+      btn.disabled = true;
+      const origTxt = btn.textContent;
+      btn.textContent = "Vérification en cours…";
+      try {
+        pendingEmail = inpEmail.value.trim().toLowerCase();
+        pendingPassword = inpPass.value;
+        const { ok, data } = await callAuthGate({
+          action: "request_code",
+          email: pendingEmail,
+          password: pendingPassword,
+        });
+        if (!ok) {
+          showMsg(data.error || "Impossible d'envoyer le code.", true);
+          return;
+        }
+        otpMode = data.mode || "custom_otp";
+        step1Form.classList.add("hidden");
+        step2Form.classList.remove("hidden");
+        authSubtitle.textContent = "Un code de vérification à 6 chiffres a été envoyé à " + pendingEmail + ".";
+        showMsg(data.message || "Code envoyé ! Vérifiez votre boîte de réception (et vos indésirables).", false);
+        inpCode.value = "";
+        inpCode.focus();
+      } catch (err) {
+        showMsg("Erreur réseau : " + err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = origTxt;
+      }
+    });
+
+    document.getElementById("btnBackStep1").addEventListener("click", () => {
+      hideMsg();
+      step2Form.classList.add("hidden");
+      step1Form.classList.remove("hidden");
+      authSubtitle.textContent = "Accès privé protégé. Saisissez votre adresse e-mail et le mot de passe d'invitation pour recevoir votre code d'accès.";
+    });
+
+    document.getElementById("btnResendCode").addEventListener("click", async () => {
+      if (!pendingEmail || !pendingPassword) return;
+      hideMsg();
+      const { ok, data } = await callAuthGate({
+        action: "request_code",
+        email: pendingEmail,
+        password: pendingPassword,
+      });
+      showMsg(ok ? "Nouveau code envoyé par e-mail." : (data.error || "Erreur lors du renvoi."), !ok);
+    });
+
+    step2Form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideMsg();
+      const btn = document.getElementById("btnVerifyCode");
+      btn.disabled = true;
+      const origTxt = btn.textContent;
+      btn.textContent = "Ouverture de la visite…";
+      try {
+        const code = inpCode.value.trim().replace(/\s+/g, "");
+        if (otpMode === "custom_otp") {
+          const { ok, data } = await callAuthGate({
+            action: "verify_code",
+            email: pendingEmail,
+            code,
+          });
+          if (!ok || !data.token_hash) {
+            showMsg(data.error || "Code invalide.", true);
+            return;
+          }
+          const { error: verifyErr } = await sb.auth.verifyOtp({
+            token_hash: data.token_hash,
+            type: data.verification_type || "magiclink",
+          });
+          if (verifyErr) {
+            showMsg("Erreur d'ouverture de session : " + verifyErr.message, true);
+            return;
+          }
+        } else {
+          const { data: otpData, error: otpErr } = await sb.auth.verifyOtp({
+            email: pendingEmail,
+            token: code,
+            type: "email",
+          });
+          if (otpErr || !otpData?.session) {
+            showMsg("Code invalide ou expiré.", true);
+            return;
+          }
+          const confirmRes = await callAuthGate({ action: "confirm_native_otp" }, otpData.session.access_token);
+          if (!confirmRes.ok) {
+            await sb.auth.signOut();
+            showMsg(confirmRes.data.error || "Autorisation refusée.", true);
+            return;
+          }
+        }
+
+        localStorage.setItem("visite3d_login_ts", String(Date.now()));
+        sessionStorage.setItem("visite3d_logged_tab", "1");
+        sessionStorage.removeItem(SIGNED_CACHE_KEY);
+        await bootAuthenticatedPortal();
+      } catch (err) {
+        showMsg("Erreur réseau : " + err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = origTxt;
+      }
+    });
+
+    document.getElementById("btnLogout").addEventListener("click", async () => {
+      const vid = document.getElementById("mainVideo");
+      vid.pause();
+      vid.removeAttribute("src");
+      localStorage.removeItem("visite3d_login_ts");
+      sessionStorage.removeItem("visite3d_logged_tab");
+      sessionStorage.removeItem(SIGNED_CACHE_KEY);
+      await sb.auth.signOut();
+      portalWrap.classList.add("hidden");
+      step2Form.classList.add("hidden");
+      step1Form.classList.remove("hidden");
+      inpPass.value = "";
+      inpCode.value = "";
+      hideMsg();
+      document.title = "Visite Virtuelle 3D — Accès Privé";
+      authShell.classList.remove("hidden");
+    });
+
+    async function getSignedUrlsMap(paths) {
+      try {
+        const cached = JSON.parse(sessionStorage.getItem(SIGNED_CACHE_KEY) || "null");
+        if (cached && cached.expiresAt > Date.now() && paths.every((p) => cached.map[p])) {
+          return cached.map;
+        }
+      } catch {}
+      const { data, error } = await sb.storage.from("maison-private").createSignedUrls(paths, 7200);
+      if (error || !data) throw new Error(error?.message || "Impossible de signer les URLs privées.");
+      const map = {};
+      for (const row of data) {
+        if (row.path && row.signedUrl) map[row.path] = row.signedUrl;
+      }
+      sessionStorage.setItem(SIGNED_CACHE_KEY, JSON.stringify({
+        expiresAt: Date.now() + 90 * 60 * 1000,
+        map,
+      }));
+      return map;
+    }
+
+    async function bootAuthenticatedPortal() {
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session) {
+        authShell.classList.remove("hidden");
+        portalWrap.classList.add("hidden");
+        return;
+      }
+
+      // Client-side 30-day check (backed by server-side Postgres RLS 30-day policy)
+      const loginTs = Number(localStorage.getItem("visite3d_login_ts") || "0");
+      if (loginTs > 0 && (Date.now() - loginTs) > THIRTY_DAYS_MS) {
+        await sb.auth.signOut();
+        localStorage.removeItem("visite3d_login_ts");
+        authShell.classList.remove("hidden");
+        portalWrap.classList.add("hidden");
+        showMsg("Votre session de 30 jours a expiré. Veuillez vous reconnecter.", true);
+        return;
+      }
+
+      // Log resumed visit once per browser tab & verify server-side authorization
+      if (!sessionStorage.getItem("visite3d_logged_tab")) {
+        const check = await callAuthGate({ action: "log_visit" }, session.access_token);
+        if (!check.ok || !check.data?.authorized) {
+          await sb.auth.signOut();
+          authShell.classList.remove("hidden");
+          portalWrap.classList.add("hidden");
+          return;
+        }
+        sessionStorage.setItem("visite3d_logged_tab", "1");
+      }
+
+      // Fetch private manifest via RLS
+      const { data: row, error: mfErr } = await sb
+        .from("tour_manifest")
+        .select("payload")
+        .eq("slug", "portal")
+        .single();
+
+      if (mfErr || !row?.payload) {
+        await sb.auth.signOut();
+        authShell.classList.remove("hidden");
+        portalWrap.classList.add("hidden");
+        showMsg("Votre session n'est plus autorisée. Veuillez saisir le mot de passe.", true);
+        return;
+      }
+
+      manifestData = row.payload;
+      const allPaths = new Set();
+      manifestData.scenes3d.forEach((s) => allPaths.add(s.thumbPath));
+      manifestData.videos.forEach((v) => { allPaths.add(v.thumbPath); allPaths.add(v.videoPath); });
+      manifestData.panos360.forEach((p) => allPaths.add(p.thumbPath));
+
+      signedUrlMap = await getSignedUrlsMap(Array.from(allPaths));
+
+      renderPortal(session.user.email || "");
+      authShell.classList.add("hidden");
+      portalWrap.classList.remove("hidden");
+    }
+
+    // ================= PORTAL + CUSTOM HTML5 VIDEO PLAYER =================
+    let activeVideoIdx = 0;
+    let currentPlaybackSpeed = Number(localStorage.getItem("visite3d_video_speed") || "1") || 1;
+    let isScrubbing = false;
+
+    function fmtTime(sec) {
+      if (!Number.isFinite(sec) || sec < 0) return "0:00";
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return m + ":" + String(s).padStart(2, "0");
+    }
+
+    function renderPortal(userEmail) {
+      document.title = manifestData.houseTitle;
+      document.getElementById("houseTitle").textContent = manifestData.houseTitle;
+      document.getElementById("houseSubtitle").textContent = manifestData.houseSubtitle;
+      document.getElementById("userEmailBadge").textContent = userEmail;
+
+      // 1. 3D Scenes cards
+      const grid3d = document.getElementById("grid3d");
+      grid3d.innerHTML = "";
+      for (const s of manifestData.scenes3d) {
+        const a = document.createElement("a");
+        a.className = "card";
+        a.href = `viewer3d.html?scene=${encodeURIComponent(s.slug)}`;
+        a.innerHTML = `
+          <div class="thumb">
+            <img src="${signedUrlMap[s.thumbPath] || ""}" alt="${s.cardTitle}" loading="lazy" />
+            <span class="badge">${s.badge}</span>
+          </div>
+          <div class="card-body">
+            <div class="card-title">${s.cardTitle}</div>
+            <div class="card-desc">${s.description}</div>
+            <span class="cta">Explorer en 3D →</span>
+          </div>`;
+        grid3d.appendChild(a);
+      }
+
+      // 2. 360° Panoramas cards
+      const gridPanos = document.getElementById("gridPanos");
+      gridPanos.innerHTML = "";
+      for (const p of manifestData.panos360) {
+        const a = document.createElement("a");
+        a.className = "card";
+        a.href = `pano360.html?room=${encodeURIComponent(p.slug)}`;
+        a.innerHTML = `
+          <div class="thumb">
+            <img src="${signedUrlMap[p.thumbPath] || ""}" alt="${p.title}" loading="lazy" />
+            <span class="badge">Panorama 360° · 32 MP</span>
+          </div>
+          <div class="card-body">
+            <div class="card-title">${p.title}</div>
+            <div class="card-desc">${p.description}</div>
+            <span class="cta">Ouvrir la vue 360° →</span>
+          </div>`;
+        gridPanos.appendChild(a);
+      }
+
+      // 3. Video tabs & player initialization
+      const vidTabs = document.getElementById("vidTabs");
+      vidTabs.innerHTML = "";
+      manifestData.videos.forEach((v, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "vid-tab" + (idx === 0 ? " active" : "");
+        btn.innerHTML = `
+          <img src="${signedUrlMap[v.thumbPath] || ""}" alt="${v.title}" />
+          <div class="vid-tab-info">
+            <div class="vid-tab-title">${v.title}</div>
+            <div class="vid-tab-sub">${fmtTime(v.durationSec)} · ${v.chapters.length} zones</div>
+          </div>`;
+        btn.addEventListener("click", () => selectVideo(idx, true));
+        vidTabs.appendChild(btn);
+      });
+
+      applySpeedUI(currentPlaybackSpeed);
+      selectVideo(0, false);
+    }
+
+    const videoEl = document.getElementById("mainVideo");
+    const bigPlayOverlay = document.getElementById("bigPlayOverlay");
+    const btnPlayPause = document.getElementById("btnPlayPause");
+    const btnLoop = document.getElementById("btnLoop");
+    const rngScrub = document.getElementById("rngScrub");
+    const timeReadout = document.getElementById("timeReadout");
+    const tickLayer = document.getElementById("tickLayer");
+    const chaptersStrip = document.getElementById("chaptersStrip");
+    const chapterOverlayTxt = document.getElementById("chapterOverlayTxt");
+    const rngSpeed = document.getElementById("rngSpeed");
+    const spdReadout = document.getElementById("spdReadout");
+
+    function selectVideo(idx, autoplay) {
+      activeVideoIdx = idx;
+      const v = manifestData.videos[idx];
+      document.querySelectorAll(".vid-tab").forEach((el, i) => el.classList.toggle("active", i === idx));
+
+      videoEl.pause();
+      videoEl.poster = signedUrlMap[v.thumbPath] || "";
+      videoEl.src = signedUrlMap[v.videoPath] || "";
+      videoEl.loop = Boolean(v.defaultLoop);
+      btnLoop.classList.toggle("active", videoEl.loop);
+      videoEl.playbackRate = currentPlaybackSpeed;
+
+      // Render chapter ticks on timeline
+      tickLayer.innerHTML = "";
+      const dur = v.durationSec || 1;
+      v.chapters.forEach((ch, cIdx) => {
+        if (cIdx === 0) return;
+        const dot = document.createElement("div");
+        dot.className = "tick-dot";
+        dot.style.left = Math.min(99.5, Math.max(0.5, (ch.time / dur) * 100)) + "%";
+        dot.title = ch.title + " (" + fmtTime(ch.time) + ")";
+        tickLayer.appendChild(dot);
+      });
+
+      // Render clickable chapter pills
+      chaptersStrip.innerHTML = "";
+      v.chapters.forEach((ch, cIdx) => {
+        const pill = document.createElement("button");
+        pill.type = "button";
+        pill.className = "chap-pill" + (cIdx === 0 ? " active" : "");
+        pill.innerHTML = `<span>${ch.title}</span><span class="chap-time">${fmtTime(ch.time)}</span>`;
+        pill.addEventListener("click", () => {
+          videoEl.currentTime = ch.time;
+          videoEl.playbackRate = currentPlaybackSpeed;
+          videoEl.play().catch(() => {});
+        });
+        chaptersStrip.appendChild(pill);
+      });
+
+      chapterOverlayTxt.textContent = v.chapters[0]?.title || v.title;
+      rngScrub.value = "0";
+      timeReadout.textContent = "0:00 / " + fmtTime(v.durationSec);
+      updatePlayStateUI();
+
+      if (autoplay) {
+        videoEl.play().then(() => {
+          videoEl.playbackRate = currentPlaybackSpeed;
+        }).catch(() => {});
+      }
+    }
+
+    function updatePlayStateUI() {
+      const paused = videoEl.paused;
+      btnPlayPause.textContent = paused ? "▶ Lecture" : "⏸ Pause";
+      btnPlayPause.classList.toggle("active", !paused);
+      bigPlayOverlay.style.opacity = paused ? "1" : "0";
+      bigPlayOverlay.style.pointerEvents = paused ? "auto" : "none";
+    }
+
+    function togglePlay() {
+      if (videoEl.paused) {
+        videoEl.playbackRate = currentPlaybackSpeed;
+        videoEl.play().catch(() => {});
+      } else {
+        videoEl.pause();
+      }
+    }
+
+    videoEl.addEventListener("click", togglePlay);
+    bigPlayOverlay.addEventListener("click", togglePlay);
+    btnPlayPause.addEventListener("click", togglePlay);
+    videoEl.addEventListener("play", () => {
+      videoEl.playbackRate = currentPlaybackSpeed;
+      updatePlayStateUI();
+    });
+    videoEl.addEventListener("pause", updatePlayStateUI);
+    videoEl.addEventListener("ended", updatePlayStateUI);
+    videoEl.addEventListener("loadedmetadata", () => {
+      videoEl.playbackRate = currentPlaybackSpeed;
+      timeReadout.textContent = fmtTime(videoEl.currentTime) + " / " + fmtTime(videoEl.duration);
+    });
+
+    videoEl.addEventListener("timeupdate", () => {
+      if (!manifestData) return;
+      const v = manifestData.videos[activeVideoIdx];
+      const dur = videoEl.duration || v.durationSec || 1;
+      const cur = videoEl.currentTime || 0;
+      if (!isScrubbing) {
+        rngScrub.value = String(Math.round((cur / dur) * 1000));
+      }
+      timeReadout.textContent = fmtTime(cur) + " / " + fmtTime(dur);
+
+      // Highlight active chapter
+      let activeChap = 0;
+      for (let i = 0; i < v.chapters.length; i++) {
+        if (cur + 0.15 >= v.chapters[i].time) activeChap = i;
+      }
+      chapterOverlayTxt.textContent = v.chapters[activeChap]?.title || v.title;
+      chaptersStrip.querySelectorAll(".chap-pill").forEach((el, i) => {
+        el.classList.toggle("active", i === activeChap);
+      });
+    });
+
+    rngScrub.addEventListener("pointerdown", () => { isScrubbing = true; });
+    rngScrub.addEventListener("input", () => {
+      const v = manifestData?.videos[activeVideoIdx];
+      const dur = videoEl.duration || v?.durationSec || 1;
+      const target = (Number(rngScrub.value) / 1000) * dur;
+      timeReadout.textContent = fmtTime(target) + " / " + fmtTime(dur);
+    });
+    rngScrub.addEventListener("change", () => {
+      const v = manifestData?.videos[activeVideoIdx];
+      const dur = videoEl.duration || v?.durationSec || 1;
+      videoEl.currentTime = (Number(rngScrub.value) / 1000) * dur;
+      isScrubbing = false;
+    });
+
+    document.getElementById("btnBack5").addEventListener("click", () => {
+      videoEl.currentTime = Math.max(0, (videoEl.currentTime || 0) - 5);
+    });
+    document.getElementById("btnFwd5").addEventListener("click", () => {
+      const dur = videoEl.duration || manifestData?.videos[activeVideoIdx]?.durationSec || 0;
+      videoEl.currentTime = Math.min(dur, (videoEl.currentTime || 0) + 5);
+    });
+    btnLoop.addEventListener("click", () => {
+      videoEl.loop = !videoEl.loop;
+      btnLoop.classList.toggle("active", videoEl.loop);
+    });
+
+    document.getElementById("btnFullscreen").addEventListener("click", () => {
+      const stage = document.getElementById("videoStage");
+      if (document.fullscreenElement) {
+        document.exitFullscreen();
+      } else if (stage.requestFullscreen) {
+        stage.requestFullscreen();
+      } else if (videoEl.webkitEnterFullscreen) {
+        videoEl.webkitEnterFullscreen();
+      }
+    });
+
+    document.getElementById("btnDownloadMp4").addEventListener("click", async () => {
+      if (!manifestData) return;
+      const v = manifestData.videos[activeVideoIdx];
+      const btn = document.getElementById("btnDownloadMp4");
+      const orig = btn.textContent;
+      btn.textContent = "⏳ Préparation…";
+      try {
+        const { data, error } = await sb.storage
+          .from("maison-private")
+          .createSignedUrl(v.videoPath, 3600, { download: v.slug + ".mp4" });
+        if (error || !data?.signedUrl) throw new Error(error?.message || "Erreur de téléchargement");
+        const a = document.createElement("a");
+        a.href = data.signedUrl;
+        a.download = v.slug + ".mp4";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      } catch (err) {
+        alert("Impossible de lancer le téléchargement : " + err.message);
+      } finally {
+        btn.textContent = orig;
+      }
+    });
+
+    function applySpeedUI(spd) {
+      currentPlaybackSpeed = Math.round(spd * 100) / 100;
+      localStorage.setItem("visite3d_video_speed", String(currentPlaybackSpeed));
+      videoEl.playbackRate = currentPlaybackSpeed;
+      rngSpeed.value = String(currentPlaybackSpeed);
+      spdReadout.textContent = currentPlaybackSpeed.toFixed(2) + "×";
+      document.querySelectorAll(".spd-chip").forEach((chip) => {
+        chip.classList.toggle("active", Math.abs(Number(chip.dataset.spd) - currentPlaybackSpeed) < 0.01);
+      });
+    }
+
+    document.querySelectorAll(".spd-chip").forEach((chip) => {
+      chip.addEventListener("click", () => applySpeedUI(Number(chip.dataset.spd)));
+    });
+    rngSpeed.addEventListener("input", () => applySpeedUI(Number(rngSpeed.value)));
+
+    // Boot!
+    bootAuthenticatedPortal();
+  </script>
+</body>
+</html>
