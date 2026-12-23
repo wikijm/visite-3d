@@ -101,8 +101,10 @@
 
   <script>
     const canvas = document.getElementById("gl");
-    const gl = canvas.getContext("webgl", { antialias: true, preserveDrawingBuffer: false })
+    const gl = canvas.getContext("webgl2", { antialias: true, preserveDrawingBuffer: false })
+            || canvas.getContext("webgl", { antialias: true, preserveDrawingBuffer: false })
             || canvas.getContext("experimental-webgl");
+    const isWebGL2 = (typeof WebGL2RenderingContext !== "undefined") && (gl instanceof WebGL2RenderingContext);
     const maxTexSize = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096;
 
     const vsSrc = `attribute vec2 aPos; varying vec2 vUv; void main() { vUv = aPos; gl_Position = vec4(aPos, 0.0, 1.0); }`;
@@ -146,7 +148,8 @@
 
     const tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    // WebGL 1 requires CLAMP_TO_EDGE for Non-Power-Of-Two (8000x4000) textures (gl.REPEAT renders solid black in WebGL 1!)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, isWebGL2 ? gl.REPEAT : gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -268,28 +271,73 @@
         signedPanoCache[room.panoPath] = url;
       }
 
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      img.onload = () => {
-        let source = img;
-        if (img.width > maxTexSize || img.height > maxTexSize) {
-          const scale = Math.min(maxTexSize / img.width, maxTexSize / img.height);
+      let blobUrl = signedPanoCache[room.panoPath + ":blob"];
+      if (!blobUrl) {
+        try {
+          const resp = await fetch(url, { mode: "cors" });
+          if (!resp.ok) throw new Error("HTTP " + resp.status);
+          const total = Number(resp.headers.get("content-length") || 0);
+          let jpgBlob;
+          if (resp.body && resp.body.getReader) {
+            const reader = resp.body.getReader();
+            const chunks = [];
+            let loaded = 0;
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              chunks.push(value);
+              loaded += value.byteLength;
+              if (total > 0) {
+                const pct = Math.min(100, Math.round((loaded / total) * 100));
+                loaderPill.textContent = `Chargement de ${room.title} : ${pct} %…`;
+              }
+            }
+            jpgBlob = new Blob(chunks, { type: "image/jpeg" });
+          } else {
+            jpgBlob = await resp.blob();
+          }
+          blobUrl = URL.createObjectURL(jpgBlob);
+          signedPanoCache[room.panoPath + ":blob"] = blobUrl;
+        } catch (e) {
+          loaderPill.textContent = "Échec réseau : " + e.message;
+          return;
+        }
+      }
+
+      const uploadSourceToTexture = (imgEl, force4k) => {
+        let source = imgEl;
+        const cap = force4k ? Math.min(4096, maxTexSize) : Math.min(8192, maxTexSize);
+        if (imgEl.width > cap || imgEl.height > cap || (!isWebGL2 && force4k)) {
+          const targetW = force4k ? 4096 : Math.floor(imgEl.width * Math.min(cap / imgEl.width, cap / imgEl.height));
+          const targetH = force4k ? 2048 : Math.floor(imgEl.height * Math.min(cap / imgEl.width, cap / imgEl.height));
           const off = document.createElement("canvas");
-          off.width = Math.floor(img.width * scale);
-          off.height = Math.floor(img.height * scale);
-          off.getContext("2d").drawImage(img, 0, 0, off.width, off.height);
+          off.width = targetW;
+          off.height = targetH;
+          off.getContext("2d").drawImage(imgEl, 0, 0, off.width, off.height);
           source = off;
         }
+        while (gl.getError() !== gl.NO_ERROR) {}
         gl.bindTexture(gl.TEXTURE_2D, tex);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, source);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, isWebGL2 ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+        return gl.getError() === gl.NO_ERROR;
+      };
+
+      const img = new Image();
+      img.onload = () => {
+        let ok = uploadSourceToTexture(img, false);
+        if (!ok) {
+          ok = uploadSourceToTexture(img, true);
+        }
         texReady = true;
         yaw = 0; pitch = 0;
         loaderPill.style.display = "none";
       };
       img.onerror = () => {
-        loaderPill.textContent = "Échec du téléchargement de l'image 360°.";
+        loaderPill.textContent = "Échec du décodage de l'image 360°.";
       };
-      img.src = url;
+      img.src = blobUrl;
     }
 
     (async () => {

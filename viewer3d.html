@@ -118607,7 +118607,7 @@ export { createViewer };
                 const params = new URLSearchParams(location.search);
                 const slug = params.get('scene') || '01_exterieur_maison';
 
-                setTxt('Chargement de la scène 3D (~18 Mo)…');
+                setTxt('Connexion à la scène 3D sécurisée…');
                 const { data: row, error: mfErr } = await sb
                     .from('tour_manifest')
                     .select('payload')
@@ -118626,18 +118626,63 @@ export { createViewer };
                     return;
                 }
 
+                // Stream the ~18 MB .sog with live progress & wrap in a clean Blob URL (no ?token= query suffix)
+                let sogBuffer;
+                try {
+                    const resp = await fetch(signed.signedUrl);
+                    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                    const total = Number(resp.headers.get('content-length') || 0);
+                    if (resp.body && resp.body.getReader) {
+                        const reader = resp.body.getReader();
+                        const chunks = [];
+                        let loaded = 0;
+                        while (true) {
+                            const { done, value } = await reader.read();
+                            if (done) break;
+                            chunks.push(value);
+                            loaded += value.byteLength;
+                            if (total > 0) {
+                                const pct = Math.min(100, Math.round((loaded / total) * 100));
+                                setTxt(`Téléchargement de la scène 3D : ${pct} % (${(loaded/1048576).toFixed(1)} / ${(total/1048576).toFixed(1)} Mo)`);
+                            } else {
+                                setTxt(`Téléchargement de la scène 3D : ${(loaded/1048576).toFixed(1)} Mo…`);
+                            }
+                        }
+                        sogBuffer = await new Blob(chunks).arrayBuffer();
+                    } else {
+                        setTxt('Téléchargement de la scène 3D (~18 Mo)…');
+                        sogBuffer = await resp.arrayBuffer();
+                    }
+                } catch (dlErr) {
+                    setTxt('Échec du téléchargement 3D : ' + dlErr.message);
+                    return;
+                }
+
+                setTxt('Décodage et affichage 3D en cours…');
+                const blobUrl = URL.createObjectURL(new Blob([sogBuffer], { type: 'application/octet-stream' }));
                 document.title = scene.maisonConfig.title;
                 window.__MAISON_CONFIG__ = scene.maisonConfig;
                 const opts = {
                     ...window.sse.options,
-                    contentUrl: signed.signedUrl,
+                    contentUrl: blobUrl,
                     contentFilename: 'scene.sog',
-                    contents: fetch(signed.signedUrl),
+                    contents: Promise.resolve(new Response(sogBuffer)),
                 };
-                loader.remove();
-                const __mtHandle = await Promise.resolve(createViewer({ container: document.body, settings: scene.viewerSettings, ...opts }));
-                window.__mtHandle = __mtHandle;
-                if (window.initMaisonTour) window.__maisonTour = window.initMaisonTour(__mtHandle, window.__MAISON_CONFIG__);
+                try {
+                    const __mtHandle = await Promise.resolve(createViewer({ container: document.body, settings: scene.viewerSettings, ...opts }));
+                    window.__mtHandle = __mtHandle;
+                    if (window.initMaisonTour) window.__maisonTour = window.initMaisonTour(__mtHandle, window.__MAISON_CONFIG__);
+                    if (__mtHandle?.state?.loaded) {
+                        loader.remove();
+                    } else if (__mtHandle?.events) {
+                        __mtHandle.events.once('firstFrame', () => loader.remove());
+                        setTimeout(() => { if (loader.parentNode) loader.remove(); }, 8000);
+                    } else {
+                        loader.remove();
+                    }
+                } catch (vErr) {
+                    setTxt('Erreur d\'initialisation 3D : ' + vErr.message);
+                }
             })();
         </script>
     </body>
