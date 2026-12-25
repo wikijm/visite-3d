@@ -151,15 +151,22 @@
         opacity: 1;
         transform: translateX(-50%) translateY(0);
       }
-      @media (max-width: 640px) {
+      @media (max-width: 960px), (max-height: 560px) {
         #mtHudQuickTools {
           right: 8px;
-          bottom: max(108px, calc(env(safe-area-inset-bottom) + 106px));
+          bottom: max(50px, calc(env(safe-area-inset-bottom) + 48px));
+          flex-direction: row;
+          gap: 5px;
         }
         .mt-qbtn {
+          width: 34px;
           height: 34px;
-          padding: 0 10px;
-          font-size: 12px;
+          padding: 0;
+          border-radius: 50%;
+          font-size: 15px;
+        }
+        .mt-qbtn-lbl {
+          display: none;
         }
       }
     `;
@@ -300,7 +307,9 @@
     document.body.classList.toggle('mt-hud-hidden', hudHidden);
     const btn = document.getElementById('mtHudToggleBtn');
     if (btn) {
-      btn.textContent = hudHidden ? '👁️ Contrôles' : '🙈 Masquer';
+      btn.innerHTML = hudHidden
+        ? '👁️<span class="mt-qbtn-lbl"> Contrôles</span>'
+        : '🙈<span class="mt-qbtn-lbl"> Masquer</span>';
       btn.classList.toggle('mt-qbtn-active', hudHidden);
       btn.title = hudHidden
         ? 'Réafficher les boutons de contrôle (H)'
@@ -410,7 +419,7 @@
     btnShot.id = 'mtHudScreenshotBtn';
     btnShot.type = 'button';
     btnShot.className = 'mt-qbtn';
-    btnShot.textContent = '📷 Capture';
+    btnShot.innerHTML = '📷<span class="mt-qbtn-lbl"> Capture</span>';
     btnShot.title = "Prendre une capture d'écran PNG sans les contrôles (P)";
     btnShot.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -422,7 +431,7 @@
     btnLink.id = 'mtHudCopyLinkBtn';
     btnLink.type = 'button';
     btnLink.className = 'mt-qbtn';
-    btnLink.textContent = '🔗 Copier vue';
+    btnLink.innerHTML = '🔗<span class="mt-qbtn-lbl"> Copier vue</span>';
     btnLink.title = 'Copier une URL qui rouvre exactement cette vue (angle, zoom, altitude) (L)';
     btnLink.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -434,7 +443,7 @@
     btnToggle.id = 'mtHudToggleBtn';
     btnToggle.type = 'button';
     btnToggle.className = 'mt-qbtn';
-    btnToggle.textContent = '🙈 Masquer';
+    btnToggle.innerHTML = '🙈<span class="mt-qbtn-lbl"> Masquer</span>';
     btnToggle.title = 'Cacher les boutons de contrôle (H)';
     btnToggle.addEventListener('click', (e) => {
       e.stopPropagation();

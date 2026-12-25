@@ -66,6 +66,18 @@
       padding: 12px 18px; border-radius: 16px; background: rgba(14, 18, 26, 0.9);
       border: 1px solid rgba(255,255,255,0.18); font-size: 13.5px; font-weight: 700; z-index: 30;
     }
+    @media (max-width: 960px), (max-height: 560px) {
+      .topbar { top: max(6px, env(safe-area-inset-top)); left: 6px; right: 6px; gap: 4px; }
+      .pill { padding: 5px 10px; font-size: 11.5px; }
+      .nav-chip { padding: 4px 9px; font-size: 11px; }
+      .panel {
+        bottom: max(6px, env(safe-area-inset-bottom));
+        padding: 7px 10px; gap: 6px; border-radius: 14px;
+        width: min(560px, calc(100vw - 12px));
+      }
+      .btn { padding: 5px 9px; font-size: 11.5px; }
+      .slider-wrap { min-width: 120px; font-size: 11px; }
+    }
   </style>
 </head>
 <body>

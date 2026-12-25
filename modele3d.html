@@ -474,16 +474,84 @@
       pointer-events: none;
     }
 
+    .cam-orient-group {
+      display: inline-flex; align-items: center; gap: 3px;
+      padding: 2px 4px; border-radius: 14px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.14);
+      flex: 0 0 auto;
+    }
+    .cam-orient-btn {
+      width: 30px; height: 28px; border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.09);
+      color: #fff; font-size: 14px; font-weight: 800;
+      display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none;
+      transition: background 0.12s, border-color 0.12s, transform 0.08s;
+    }
+    .cam-orient-btn:hover, .cam-orient-btn.pressed {
+      background: rgba(255, 115, 29, 0.88);
+      border-color: rgba(255, 195, 145, 0.95);
+    }
+    .cam-orient-btn:active { transform: scale(0.92); }
+
     @media (max-width: 1120px) {
       .disclaimer-pill { display: none; }
       .kbd-hint { display: none; }
     }
-    @media (max-width: 720px) {
-      .pill, .btn-ui { height: 33px; padding: 0 9px; font-size: 11.5px; }
-      .seg-btn { height: 27px; padding: 0 8px; font-size: 11px; }
-      .dock-slider input[type=range] { width: 66px; }
-      .joysticks-wrap { bottom: calc(108px + env(safe-area-inset-bottom)); }
-      .joy-zone { width: 98px; height: 98px; }
+    @media (max-width: 960px), (max-height: 560px) {
+      .topbar {
+        top: max(6px, env(safe-area-inset-top));
+        left: 6px; right: 6px; gap: 4px;
+      }
+      .toprow {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        overflow-y: hidden;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        gap: 5px;
+        pointer-events: auto;
+        touch-action: pan-x;
+        padding-bottom: 1px;
+      }
+      .toprow::-webkit-scrollbar { display: none; }
+      .top-left, .top-center, .top-right {
+        flex-wrap: nowrap;
+        flex: 0 0 auto;
+        gap: 4px;
+      }
+      .mob-hide { display: none !important; }
+      .pill, .btn-ui { height: 30px; padding: 0 8px; font-size: 11px; border-radius: 15px; }
+      .seg-group { padding: 2px; border-radius: 16px; }
+      .seg-btn { height: 26px; padding: 0 7px; font-size: 10.5px; border-radius: 13px; }
+      .compass-btn { width: 32px; height: 32px; }
+      .nav-bar { gap: 4px; }
+      .nav-chip, .nav-cat { padding: 4px 8px; font-size: 10.5px; border-radius: 12px; }
+      .bottom-dock {
+        bottom: max(6px, env(safe-area-inset-bottom));
+        max-width: calc(100vw - 12px);
+        padding: 4px 8px;
+        border-radius: 16px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        touch-action: pan-x;
+      }
+      .bottom-dock::-webkit-scrollbar { display: none; }
+      .dock-group { flex-wrap: nowrap; gap: 6px; }
+      .dock-slider { font-size: 10.5px; gap: 5px; }
+      .dock-slider input[type=range] { width: 58px; }
+      .dock-val { min-width: 30px; font-size: 10.5px; }
+      .cam-orient-btn { width: 28px; height: 26px; font-size: 13px; }
+      .hotspot-label { font-size: 10px; padding: 2px 6px; }
+      .hotspot-ring { width: 24px; height: 24px; }
+      .joysticks-wrap { bottom: calc(52px + env(safe-area-inset-bottom)); padding: 0 12px; }
+      .joy-zone { width: 82px; height: 82px; }
+      .joy-knob { width: 34px; height: 34px; }
+      .joy-caption { font-size: 9.5px; }
     }
   </style>
 </head>
@@ -518,7 +586,7 @@
     <div class="toprow">
       <div class="top-left">
         <a class="pill" href="index.html" title="Retour au portail">← Portail</a>
-        <div class="pill"><span style="color:var(--accent-soft)">3D</span> <span id="activeLocLabel">Vue Drone</span></div>
+        <div class="pill mob-hide"><span style="color:var(--accent-soft)">3D</span> <span id="activeLocLabel">Vue Drone</span></div>
       </div>
 
       <div class="top-center">
@@ -682,6 +750,14 @@
 
   <!-- Bottom Contextual Dock -->
   <div id="bottomDock" class="bottom-dock hidden">
+    <!-- Universal On-Screen Camera Orientation Pad (works in both Drone & Interior modes, desktop & mobile) -->
+    <div class="cam-orient-group" role="group" aria-label="Orientation caméra">
+      <button type="button" class="cam-orient-btn" data-orient="left" title="Tourner la caméra à gauche (maintenir)">⟲</button>
+      <button type="button" class="cam-orient-btn" data-orient="right" title="Tourner la caméra à droite (maintenir)">⟳</button>
+      <button type="button" class="cam-orient-btn" data-orient="up" title="Incliner la caméra vers le haut (maintenir)">⤒</button>
+      <button type="button" class="cam-orient-btn" data-orient="down" title="Incliner la caméra vers le bas (maintenir)">⤓</button>
+    </div>
+
     <!-- Drone Mode Controls -->
     <div id="dockDrone" class="dock-group">
       <button id="btnDroneAuto" type="button" class="btn-ui">▶ Vol Drone Auto</button>
@@ -2299,6 +2375,34 @@
     const worldDir = new THREE.Vector3();
     let lastTime = performance.now();
 
+    // On-screen continuous camera orientation pad state (left/right/up/down)
+    const orientHold = { left: false, right: false, up: false, down: false };
+    document.querySelectorAll('.cam-orient-btn').forEach((btn) => {
+      const dir = btn.dataset.orient;
+      const start = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        orientHold[dir] = true;
+        btn.classList.add('pressed');
+        state.droneAuto = false;
+        state.spin360 = false;
+        if (typeof syncDroneButton === 'function') syncDroneButton();
+        if (typeof syncSpinButton === 'function') syncSpinButton();
+      };
+      const stop = () => {
+        orientHold[dir] = false;
+        btn.classList.remove('pressed');
+      };
+      btn.addEventListener('pointerdown', start);
+      btn.addEventListener('pointerup', stop);
+      btn.addEventListener('pointerleave', stop);
+      btn.addEventListener('pointercancel', stop);
+    });
+    window.addEventListener('pointerup', () => {
+      orientHold.left = orientHold.right = orientHold.up = orientHold.down = false;
+      document.querySelectorAll('.cam-orient-btn.pressed').forEach((b) => b.classList.remove('pressed'));
+    });
+
     function tick(now) {
       const dt = Math.min(0.08, (now - lastTime) / 1000);
       lastTime = now;
@@ -2337,7 +2441,20 @@
         if (keysDown.has('KeyE')) droneTurn -= 1;
 
         if (droneTurn !== 0) {
-          if (state.droneAuto) {
+          // On-screen camera orientation pad (Drone mode: smooth yaw + polar tilt around orbit.target)
+        const oYaw = (orientHold.left ? 1 : 0) - (orientHold.right ? 1 : 0);
+        const oPitch = (orientHold.up ? 1 : 0) - (orientHold.down ? 1 : 0);
+        if (oYaw !== 0 || oPitch !== 0) {
+          const offset = camera.position.clone().sub(orbit.target);
+          const sph = new THREE.Spherical().setFromVector3(offset);
+          sph.theta += oYaw * 1.45 * dt;
+          sph.phi = Math.max(0.14, Math.min(Math.PI * 0.485, sph.phi - oPitch * 1.05 * dt));
+          offset.setFromSpherical(sph);
+          camera.position.copy(orbit.target).add(offset);
+          orbit.update();
+          syncDroneSlidersFromCamera();
+        }
+        if (state.droneAuto) {
             state.droneAuto = false;
             syncDroneAutoButton();
           }
@@ -2356,7 +2473,20 @@
         if (keysDown.has('KeyA') || keysDown.has('ArrowLeft')) dRight -= 1;
 
         if (dFwd !== 0 || dRight !== 0) {
-          if (state.droneAuto) {
+          // On-screen camera orientation pad (Drone mode: smooth yaw + polar tilt around orbit.target)
+        const oYaw = (orientHold.left ? 1 : 0) - (orientHold.right ? 1 : 0);
+        const oPitch = (orientHold.up ? 1 : 0) - (orientHold.down ? 1 : 0);
+        if (oYaw !== 0 || oPitch !== 0) {
+          const offset = camera.position.clone().sub(orbit.target);
+          const sph = new THREE.Spherical().setFromVector3(offset);
+          sph.theta += oYaw * 1.45 * dt;
+          sph.phi = Math.max(0.14, Math.min(Math.PI * 0.485, sph.phi - oPitch * 1.05 * dt));
+          offset.setFromSpherical(sph);
+          camera.position.copy(orbit.target).add(offset);
+          orbit.update();
+          syncDroneSlidersFromCamera();
+        }
+        if (state.droneAuto) {
             state.droneAuto = false;
             syncDroneAutoButton();
           }
@@ -2376,6 +2506,19 @@
           orbit.target.z += mz;
         }
 
+        // On-screen camera orientation pad (Drone mode: smooth yaw + polar tilt around orbit.target)
+        const oYaw = (orientHold.left ? 1 : 0) - (orientHold.right ? 1 : 0);
+        const oPitch = (orientHold.up ? 1 : 0) - (orientHold.down ? 1 : 0);
+        if (oYaw !== 0 || oPitch !== 0) {
+          const offset = camera.position.clone().sub(orbit.target);
+          const sph = new THREE.Spherical().setFromVector3(offset);
+          sph.theta += oYaw * 1.45 * dt;
+          sph.phi = Math.max(0.14, Math.min(Math.PI * 0.485, sph.phi - oPitch * 1.05 * dt));
+          offset.setFromSpherical(sph);
+          camera.position.copy(orbit.target).add(offset);
+          orbit.update();
+          syncDroneSlidersFromCamera();
+        }
         if (state.droneAuto) {
           state.droneAngleRad += ((state.droneSpeedDeg * Math.PI) / 180) * dt;
           camera.position.x = orbit.target.x + Math.sin(state.droneAngleRad) * state.droneRadius;
@@ -2385,6 +2528,12 @@
         orbit.update();
       } else if (state.mode === 'interior') {
         const fast = (keysDown.has('ShiftLeft') || keysDown.has('ShiftRight')) ? 1.85 : 1.0;
+
+        // On-screen camera orientation pad (Interior mode: smooth fpYaw + fpPitch)
+        const iYaw = (orientHold.left ? 1 : 0) - (orientHold.right ? 1 : 0);
+        const iPitch = (orientHold.up ? 1 : 0) - (orientHold.down ? 1 : 0);
+        if (iYaw !== 0) fpYaw += iYaw * 1.65 * dt;
+        if (iPitch !== 0) fpPitch = Math.max(-1.42, Math.min(1.42, fpPitch + iPitch * 1.15 * dt));
 
         // KeyQ (A on AZERTY / Q on QWERTY) = turn camera left (+yaw); KeyE (E) = turn camera right (-yaw)
         let kbdTurn = 0;
