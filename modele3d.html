@@ -414,8 +414,38 @@
       font-variant-numeric: tabular-nums;
     }
     .kbd-hint {
-      font-size: 11px; color: var(--muted); padding-left: 4px;
-      border-left: 1px solid rgba(255,255,255,0.14);
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 11px; color: #d5e2f2; padding: 4px 9px;
+      border-radius: 11px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.14);
+      cursor: pointer; white-space: nowrap;
+      transition: background 0.14s, border-color 0.14s;
+    }
+    .kbd-hint:hover {
+      background: rgba(255, 115, 29, 0.18);
+      border-color: rgba(255, 157, 82, 0.7);
+      color: #fff;
+    }
+    .kbd-key {
+      display: inline-block;
+      padding: 1px 5px; border-radius: 5px;
+      background: rgba(255,255,255,0.13);
+      border: 1px solid rgba(255,255,255,0.22);
+      color: #fff; font-weight: 800; font-size: 10.5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .opt-select {
+      padding: 4px 8px; border-radius: 9px;
+      background: rgba(10, 14, 22, 0.85);
+      border: 1px solid rgba(255,255,255,0.22);
+      color: #fff; font-size: 12px; font-weight: 700; outline: none; cursor: pointer;
+    }
+    .kbd-summary-box {
+      margin-top: 6px; padding: 8px 10px; border-radius: 11px;
+      background: rgba(255,255,255,0.045);
+      border: 1px solid rgba(255,255,255,0.1);
+      font-size: 11.5px; color: #cbd8ea; line-height: 1.55;
     }
 
     /* Discreet architectural disclaimer badge */
@@ -596,6 +626,21 @@
 
     <div class="opt-divider"></div>
 
+    <div>
+      <div class="opt-sec-title">Commandes Clavier</div>
+      <div class="opt-row">
+        <label for="selKbdLayout">⌨️ Disposition</label>
+        <select id="selKbdLayout" class="opt-select">
+          <option value="auto">Auto (détectée)</option>
+          <option value="azerty">AZERTY (AZEQSD)</option>
+          <option value="qwerty">QWERTY (QWEASD)</option>
+        </select>
+      </div>
+      <div id="kbdSummaryBox" class="kbd-summary-box"></div>
+    </div>
+
+    <div class="opt-divider"></div>
+
     <div style="display:flex; gap:8px;">
       <button id="btnResetView" type="button" class="btn-ui" style="flex:1; height:34px;">↺ Réinitialiser la vue</button>
       <button id="btnCloseOptions" type="button" class="btn-ui" style="height:34px;">Fermer</button>
@@ -634,6 +679,7 @@
         <input id="rngDroneAlt" type="range" min="2" max="30" step="0.5" value="15" />
         <span id="valDroneAlt" class="dock-val">15 m</span>
       </div>
+      <button id="kbdHintDrone" type="button" class="kbd-hint" title="Cliquer pour basculer l'affichage clavier AZERTY / QWERTY"></button>
     </div>
 
     <!-- Interior Mode Controls -->
@@ -646,7 +692,7 @@
       </div>
       <button id="btnJoysticks" type="button" class="btn-ui" title="Activer le double joystick tactile">🎮 Joysticks</button>
       <button id="btnHeightLockQuick" type="button" class="btn-ui active" title="Basculer hauteur verrouillée 1,65 m / hauteur libre">🔒 1,65 m</button>
-      <span class="kbd-hint">ZQSD / Flèches · Double-clic sol = marcher</span>
+      <button id="kbdHintInterior" type="button" class="kbd-hint" title="Cliquer pour basculer l'affichage clavier AZERTY / QWERTY"></button>
     </div>
   </div>
 
@@ -1760,16 +1806,135 @@
       }
     });
 
-    // Keyboard movement (ZQSD + WASD + Arrows)
+    // Universal physical keyboard controls via KeyboardEvent.code (AZEQSD on AZERTY / QWEASD on QWERTY & QWERTZ)
+    const LAYOUT_PRESETS = {
+      azerty: { id: 'azerty', label: 'AZERTY', bloc: 'AZEQSD', turnL: 'A', fwd: 'Z', turnR: 'E', left: 'Q', back: 'S', right: 'D' },
+      qwerty: { id: 'qwerty', label: 'QWERTY', bloc: 'QWEASD', turnL: 'Q', fwd: 'W', turnR: 'E', left: 'A', back: 'S', right: 'D' }
+    };
+
+    let kbdLayoutMode = localStorage.getItem('visite3d_kbd_layout_mode') || 'auto';
+    let detectedLayout = { ...(((navigator.languages?.[0] || navigator.language || 'fr').toLowerCase().startsWith('fr')) ? LAYOUT_PRESETS.azerty : LAYOUT_PRESETS.qwerty) };
+    let activeKbdLabels = { ...detectedLayout };
+
+    function renderKeyboardHelpUI() {
+      activeKbdLabels = (kbdLayoutMode === 'azerty')
+        ? { ...LAYOUT_PRESETS.azerty }
+        : (kbdLayoutMode === 'qwerty')
+          ? { ...LAYOUT_PRESETS.qwerty }
+          : { ...detectedLayout };
+
+      const L = activeKbdLabels;
+      const moveStr = `${L.fwd}${L.left}${L.back}${L.right}`;
+      const dockHtml = `⌨️ <span class="kbd-key">${moveStr}</span> déplacer · <span class="kbd-key">${L.turnL}</span>/<span class="kbd-key">${L.turnR}</span> tourner`;
+      const tip = `Clavier ${L.label} (${L.bloc}) : ${L.fwd}/${L.back} avancer/reculer · ${L.left}/${L.right} gauche/droite · ${L.turnL} tourner caméra à gauche · ${L.turnR} tourner caméra à droite (Cliquer pour basculer AZERTY/QWERTY)`;
+
+      const elDrone = document.getElementById('kbdHintDrone');
+      const elInt = document.getElementById('kbdHintInterior');
+      if (elDrone) { elDrone.innerHTML = dockHtml; elDrone.title = tip; }
+      if (elInt) { elInt.innerHTML = `${dockHtml} · Double-clic sol`; elInt.title = tip; }
+
+      const sel = document.getElementById('selKbdLayout');
+      if (sel) sel.value = kbdLayoutMode;
+
+      const box = document.getElementById('kbdSummaryBox');
+      if (box) {
+        box.innerHTML =
+          `<div>Déplacer : <span class="kbd-key">${L.fwd}</span> <span class="kbd-key">${L.left}</span> <span class="kbd-key">${L.back}</span> <span class="kbd-key">${L.right}</span> ou <span class="kbd-key">Flèches</span></div>` +
+          `<div>Tourner caméra : <span class="kbd-key">${L.turnL}</span> (gauche) · <span class="kbd-key">${L.turnR}</span> (droite)</div>` +
+          `<div>Accélérer : <span class="kbd-key">Maj</span> · Double-clic sol = marcher</div>`;
+      }
+    }
+
+    async function probeBrowserKeyboardLayout() {
+      try {
+        if (navigator.keyboard && typeof navigator.keyboard.getLayoutMap === 'function') {
+          const map = await navigator.keyboard.getLayoutMap();
+          const normKey = (code, fb) => {
+            const v = (map.get(code) || fb).trim().toUpperCase();
+            return (v.length === 1) ? v : fb;
+          };
+          const turnL = normKey('KeyQ', detectedLayout.turnL);
+          const fwd = normKey('KeyW', detectedLayout.fwd);
+          const turnR = normKey('KeyE', detectedLayout.turnR);
+          const left = normKey('KeyA', detectedLayout.left);
+          const back = normKey('KeyS', detectedLayout.back);
+          const right = normKey('KeyD', detectedLayout.right);
+          const isAz = (turnL === 'A' && fwd === 'Z') || left === 'Q';
+          detectedLayout = {
+            id: isAz ? 'azerty' : 'qwerty',
+            label: isAz ? 'AZERTY' : 'QWERTY',
+            bloc: `${turnL}${fwd}${turnR}${left}${back}${right}`,
+            turnL, fwd, turnR, left, back, right
+          };
+          renderKeyboardHelpUI();
+        }
+      } catch {}
+    }
+
+    function setKeyboardLayoutMode(mode) {
+      if (!['auto', 'azerty', 'qwerty'].includes(mode)) return;
+      kbdLayoutMode = mode;
+      try { localStorage.setItem('visite3d_kbd_layout_mode', mode); } catch {}
+      renderKeyboardHelpUI();
+    }
+
+    function cycleKeyboardLayoutQuick() {
+      const next = (activeKbdLabels.id === 'azerty') ? 'qwerty' : 'azerty';
+      setKeyboardLayoutMode(next);
+    }
+
+    document.getElementById('selKbdLayout').addEventListener('change', (e) => setKeyboardLayoutMode(e.target.value));
+    document.getElementById('kbdHintDrone').addEventListener('click', cycleKeyboardLayoutQuick);
+    document.getElementById('kbdHintInterior').addEventListener('click', cycleKeyboardLayoutQuick);
+    renderKeyboardHelpUI();
+    probeBrowserKeyboardLayout();
+
+    // Track physical key codes ONLY (no event.key conflict between AZERTY and QWERTY!)
     const keysDown = new Set();
+    const NAV_CODES = new Set([
+      'KeyQ', 'KeyW', 'KeyE', 'KeyA', 'KeyS', 'KeyD',
+      'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+      'PageUp', 'PageDown'
+    ]);
+
+    function isEditableTarget(el) {
+      if (!el) return false;
+      const tag = el.tagName;
+      if (tag === 'SELECT' || tag === 'TEXTAREA' || el.isContentEditable) return true;
+      if (tag === 'INPUT') {
+        const tp = (el.type || '').toLowerCase();
+        // Range sliders & checkboxes should not swallow AZEQSD / QWEASD camera keys
+        return !['range', 'checkbox', 'radio', 'button'].includes(tp);
+      }
+      return false;
+    }
+
     window.addEventListener('keydown', (e) => {
-      if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+      if (isEditableTarget(e.target)) return;
+      if (!e.code) return;
+
+      // Self-refine detected layout on real physical letter keypress when in 'auto' mode
+      if (kbdLayoutMode === 'auto' && typeof e.key === 'string' && e.key.length === 1) {
+        const k = e.key.toLowerCase();
+        if ((e.code === 'KeyQ' && k === 'a') || (e.code === 'KeyW' && k === 'z') || (e.code === 'KeyA' && k === 'q')) {
+          if (detectedLayout.id !== 'azerty') { detectedLayout = { ...LAYOUT_PRESETS.azerty }; renderKeyboardHelpUI(); }
+        } else if ((e.code === 'KeyQ' && k === 'q') || (e.code === 'KeyW' && k === 'w') || (e.code === 'KeyA' && k === 'a')) {
+          if (detectedLayout.id !== 'qwerty') { detectedLayout = { ...LAYOUT_PRESETS.qwerty }; renderKeyboardHelpUI(); }
+        }
+      }
+
+      if (NAV_CODES.has(e.code)) {
+        // Blur focused button/slider so Arrow keys or Space don't accidentally move UI sliders
+        if (document.activeElement && ['INPUT', 'BUTTON'].includes(document.activeElement.tagName)) {
+          document.activeElement.blur();
+        }
+        e.preventDefault();
+        camTween = null;
+      }
       keysDown.add(e.code);
-      keysDown.add((e.key || '').toLowerCase());
     });
     window.addEventListener('keyup', (e) => {
-      keysDown.delete(e.code);
-      keysDown.delete((e.key || '').toLowerCase());
+      if (e.code) keysDown.delete(e.code);
     });
     window.addEventListener('blur', () => keysDown.clear());
 
@@ -2096,6 +2261,53 @@
           if (doneCb) doneCb();
         }
       } else if (state.mode === 'drone') {
+        const fast = (keysDown.has('ShiftLeft') || keysDown.has('ShiftRight')) ? 1.8 : 1.0;
+
+        // KeyQ (A on AZERTY / Q on QWERTY) = turn camera left; KeyE (E) = turn camera right
+        let droneTurn = 0;
+        if (keysDown.has('KeyQ')) droneTurn += 1;
+        if (keysDown.has('KeyE')) droneTurn -= 1;
+
+        if (droneTurn !== 0) {
+          if (state.droneAuto) {
+            state.droneAuto = false;
+            syncDroneAutoButton();
+          }
+          syncDroneSlidersFromCamera();
+          const turnRad = ((72 * Math.PI) / 180) * fast * dt;
+          state.droneAngleRad += droneTurn * turnRad;
+          camera.position.x = orbit.target.x + Math.sin(state.droneAngleRad) * state.droneRadius;
+          camera.position.z = orbit.target.z + Math.cos(state.droneAngleRad) * state.droneRadius;
+        }
+
+        // KeyW/S/A/D + Arrows = smooth horizontal drone flight in XZ
+        let dFwd = 0, dRight = 0;
+        if (keysDown.has('KeyW') || keysDown.has('ArrowUp')) dFwd += 1;
+        if (keysDown.has('KeyS') || keysDown.has('ArrowDown')) dFwd -= 1;
+        if (keysDown.has('KeyD') || keysDown.has('ArrowRight')) dRight += 1;
+        if (keysDown.has('KeyA') || keysDown.has('ArrowLeft')) dRight -= 1;
+
+        if (dFwd !== 0 || dRight !== 0) {
+          if (state.droneAuto) {
+            state.droneAuto = false;
+            syncDroneAutoButton();
+          }
+          const norm = Math.hypot(dFwd, dRight) || 1;
+          dFwd /= norm; dRight /= norm;
+          camera.getWorldDirection(worldDir);
+          let fx = worldDir.x, fz = worldDir.z;
+          const fl = Math.hypot(fx, fz) || 1;
+          fx /= fl; fz /= fl;
+          const rx = -fz, rz = fx;
+          const moveSpd = 9.5 * fast * dt;
+          const mx = (fx * dFwd + rx * dRight) * moveSpd;
+          const mz = (fz * dFwd + rz * dRight) * moveSpd;
+          camera.position.x += mx;
+          camera.position.z += mz;
+          orbit.target.x += mx;
+          orbit.target.z += mz;
+        }
+
         if (state.droneAuto) {
           state.droneAngleRad += ((state.droneSpeedDeg * Math.PI) / 180) * dt;
           camera.position.x = orbit.target.x + Math.sin(state.droneAngleRad) * state.droneRadius;
@@ -2104,8 +2316,22 @@
         }
         orbit.update();
       } else if (state.mode === 'interior') {
-        // 360° gentle in-place tour
-        if (state.spin360 && !fpDragging && Math.abs(joyState.lookX) < 0.02) {
+        const fast = (keysDown.has('ShiftLeft') || keysDown.has('ShiftRight')) ? 1.85 : 1.0;
+
+        // KeyQ (A on AZERTY / Q on QWERTY) = turn camera left (+yaw); KeyE (E) = turn camera right (-yaw)
+        let kbdTurn = 0;
+        if (keysDown.has('KeyQ')) kbdTurn += 1;
+        if (keysDown.has('KeyE')) kbdTurn -= 1;
+
+        if (kbdTurn !== 0) {
+          if (state.spin360) {
+            state.spin360 = false;
+            syncSpinButton();
+          }
+          const turnRateRad = ((78 * Math.PI) / 180) * fast;
+          fpYaw += kbdTurn * turnRateRad * dt;
+        } else if (state.spin360 && !fpDragging && Math.abs(joyState.lookX) < 0.02) {
+          // 360° gentle in-place tour
           fpYaw -= ((state.spinSpeedDeg * Math.PI) / 180) * dt;
         }
 
@@ -2116,12 +2342,12 @@
           fpPitch = Math.max(-1.42, Math.min(1.42, fpPitch - joyState.lookY * 1.25 * dt));
         }
 
-        // Keyboard + Left virtual joystick movement
+        // Physical KeyW/S/A/D + Arrows + Left virtual joystick movement
         let fwd = 0, right = 0;
-        if (keysDown.has('KeyW') || keysDown.has('ArrowUp') || keysDown.has('z') || keysDown.has('w')) fwd += 1;
-        if (keysDown.has('KeyS') || keysDown.has('ArrowDown') || keysDown.has('s')) fwd -= 1;
-        if (keysDown.has('KeyD') || keysDown.has('ArrowRight') || keysDown.has('d')) right += 1;
-        if (keysDown.has('KeyA') || keysDown.has('ArrowLeft') || keysDown.has('q') || keysDown.has('a')) right -= 1;
+        if (keysDown.has('KeyW') || keysDown.has('ArrowUp')) fwd += 1;
+        if (keysDown.has('KeyS') || keysDown.has('ArrowDown')) fwd -= 1;
+        if (keysDown.has('KeyD') || keysDown.has('ArrowRight')) right += 1;
+        if (keysDown.has('KeyA') || keysDown.has('ArrowLeft')) right -= 1;
 
         fwd -= joyState.moveY;
         right += joyState.moveX;
@@ -2129,7 +2355,6 @@
         if (Math.abs(fwd) > 0.01 || Math.abs(right) > 0.01) {
           const norm = Math.hypot(fwd, right);
           if (norm > 1) { fwd /= norm; right /= norm; }
-          const fast = (keysDown.has('ShiftLeft') || keysDown.has('ShiftRight')) ? 1.85 : 1.0;
           const speed = 3.1 * fast;
           // Forward = (sin(yaw), 0, cos(yaw)), Right = (-cos(yaw), 0, sin(yaw))
           const fx = Math.sin(fpYaw), fz = Math.cos(fpYaw);
@@ -2140,12 +2365,12 @@
         }
 
         if (!state.lockEyeHeight) {
-          if (keysDown.has('KeyE') || keysDown.has('PageUp')) {
+          if (keysDown.has('PageUp')) {
             state.freeEyeY = Math.min(8.0, state.freeEyeY + 1.8 * dt);
             camera.position.y = state.freeEyeY;
             syncFreeEyeUI();
           }
-          if (keysDown.has('KeyC') || keysDown.has('PageDown')) {
+          if (keysDown.has('PageDown')) {
             state.freeEyeY = Math.max(0.5, state.freeEyeY - 1.8 * dt);
             camera.position.y = state.freeEyeY;
             syncFreeEyeUI();
@@ -2238,7 +2463,9 @@
           setSunHour: (h) => { state.sunHour = h; document.getElementById('rngSunHour').value = String(h); updateSunFromHour(h); },
           setMeasureMode,
           measureBetween: (p1, p2) => addMeasurementSegment(p1, p2),
-          clearMeasurements
+          clearMeasurements,
+          getKeyboardLayout: () => ({ mode: kbdLayoutMode, ...activeKbdLabels }),
+          setKeyboardLayoutMode
         };
 
         topHud.classList.remove('hidden');
