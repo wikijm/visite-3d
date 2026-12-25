@@ -566,7 +566,8 @@
     const SUPABASE_URL = "https://xdtmhigtcmvkkyhnjxkv.supabase.co";
     const PUBLISHABLE_KEY = "sb_publishable_OsXSTmrQWZtqqHIu431YEQ_m5AbzMC7";
     const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
-    const SIGNED_CACHE_KEY = "visite3d_signed_urls_v1";
+    const SIGNED_CACHE_KEY = "visite3d_signed_urls_v2";
+    try { sessionStorage.removeItem("visite3d_signed_urls_v1"); } catch {}
 
     const sb = window.supabase.createClient(SUPABASE_URL, PUBLISHABLE_KEY, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }

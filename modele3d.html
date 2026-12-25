@@ -793,7 +793,7 @@
 
     async function fetchGlbWithProgress(url) {
       setProgress(10, 'Téléchargement du modèle architectural 3D (.GLB)…', '0,0 Mo');
-      const resp = await fetch(url);
+      const resp = await fetch(url, { cache: 'no-cache' });
       if (!resp.ok) throw new Error('HTTP ' + resp.status);
       const total = Number(resp.headers.get('content-length') || 0);
 
@@ -812,7 +812,7 @@
             const pct = 10 + (loaded / total) * 80;
             setProgress(pct, 'Téléchargement du modèle architectural 3D (.GLB)…', `${mbLoaded} / ${mbTotal} Mo`);
           } else {
-            const approxPct = Math.min(88, 10 + (loaded / (44 * 1048576)) * 78);
+            const approxPct = Math.min(88, 10 + (loaded / (46 * 1048576)) * 78);
             setProgress(approxPct, 'Téléchargement du modèle architectural 3D (.GLB)…', `${mbLoaded} Mo reçus`);
           }
         }
