@@ -1,10 +1,10 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>Visite Virtuelle 3D — Accès Privé</title>
+  <title>Visite Virtuelle 3D â€” AccÃ¨s PrivÃ©</title>
   <script src="./supabase.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -410,10 +410,10 @@
   <!-- ================= 1. LOGIN GATE ================= -->
   <div id="authShell" class="auth-shell">
     <div class="auth-card">
-      <div class="auth-icon">🔒</div>
+      <div class="auth-icon">ðŸ”’</div>
       <h1>Visite Virtuelle 3D</h1>
       <p id="authSubtitle" class="auth-sub">
-        Accès privé protégé. Saisissez votre adresse e-mail et le mot de passe d'invitation pour recevoir votre code d'accès.
+        AccÃ¨s privÃ© protÃ©gÃ©. Saisissez votre adresse e-mail et le mot de passe d'invitation pour recevoir votre code d'accÃ¨s.
       </p>
 
       <!-- Step 1: Email + Password -->
@@ -423,10 +423,10 @@
           <input id="inpEmail" type="email" required autocomplete="email" placeholder="prenom.nom@exemple.fr" />
         </div>
         <div class="field">
-          <label for="inpPass">Mot de passe d'accès</label>
+          <label for="inpPass">Mot de passe d'accÃ¨s</label>
           <div class="input-wrap">
-            <input id="inpPass" type="password" required autocomplete="current-password" placeholder="••••••••" />
-            <button type="button" id="btnTogglePass" class="eye-btn" title="Afficher / masquer">👁</button>
+            <input id="inpPass" type="password" required autocomplete="current-password" placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢" />
+            <button type="button" id="btnTogglePass" class="eye-btn" title="Afficher / masquer">ðŸ‘</button>
           </div>
         </div>
         <button id="btnSendCode" type="submit" class="btn-primary">Recevoir mon code par e-mail</button>
@@ -435,12 +435,12 @@
       <!-- Step 2: 6-digit OTP -->
       <form id="step2Form" class="hidden">
         <div class="field">
-          <label for="inpCode">Code à 6 chiffres reçu par e-mail</label>
+          <label for="inpCode">Code Ã  6 chiffres reÃ§u par e-mail</label>
           <input id="inpCode" class="otp-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" placeholder="000000" required />
         </div>
         <button id="btnVerifyCode" type="submit" class="btn-primary">Valider et ouvrir la visite</button>
         <div class="auth-actions-row">
-          <button type="button" id="btnBackStep1" class="btn-ghost">← Changer d'e-mail</button>
+          <button type="button" id="btnBackStep1" class="btn-ghost">â† Changer d'e-mail</button>
           <button type="button" id="btnResendCode" class="btn-ghost">Renvoyer un code</button>
         </div>
       </form>
@@ -458,7 +458,7 @@
       </div>
       <div class="user-box">
         <span id="userEmailBadge" class="user-pill"></span>
-        <button id="btnLogout" type="button" class="logout-btn">Se déconnecter</button>
+        <button id="btnLogout" type="button" class="logout-btn">Se dÃ©connecter</button>
       </div>
     </div>
 
@@ -474,8 +474,8 @@
     <!-- Section A: 3D Interactive Gaussian Splatting -->
     <section class="section">
       <div class="sec-head">
-        <h2>🏠 Visites 3D Interactives (Temps Réel)</h2>
-        <p>Déplacement libre à hauteur d'œil, double joystick, réglage d'altitude et repères au sol cliquables.</p>
+        <h2>ðŸ  Visites 3D Interactives (Temps RÃ©el)</h2>
+        <p>DÃ©placement libre Ã  hauteur d'Å“il, double joystick, rÃ©glage d'altitude et repÃ¨res au sol cliquables.</p>
       </div>
       <div id="grid3d" class="grid"></div>
     </section>
@@ -483,8 +483,8 @@
     <!-- Section B: Slowed Guided Videos + Custom HTML5 Player -->
     <section class="section">
       <div class="sec-head">
-        <h2>🎬 Visites Vidéo Guidées (Ralenties 2×)</h2>
-        <p>Lecteur HTML5 avec contrôle précis de la vitesse (0.25× à 2×), accès direct par pièce et téléchargement MP4.</p>
+        <h2>ðŸŽ¬ Visites VidÃ©o GuidÃ©es (Ralenties 2Ã—)</h2>
+        <p>Lecteur HTML5 avec contrÃ´le prÃ©cis de la vitesse (0.25Ã— Ã  2Ã—), accÃ¨s direct par piÃ¨ce et tÃ©lÃ©chargement MP4.</p>
       </div>
 
       <div id="vidTabs" class="vid-tabs"></div>
@@ -492,9 +492,9 @@
       <div class="player-box">
         <div id="videoStage" class="video-stage">
           <video id="mainVideo" playsinline preload="metadata"></video>
-          <div id="chapterOverlay" class="chapter-badge">📍 <span id="chapterOverlayTxt">—</span></div>
+          <div id="chapterOverlay" class="chapter-badge">ðŸ“ <span id="chapterOverlayTxt">â€”</span></div>
           <div id="bigPlayOverlay" class="big-play">
-            <div class="big-play-circle">▶</div>
+            <div class="big-play-circle">â–¶</div>
           </div>
         </div>
 
@@ -509,45 +509,45 @@
 
           <div class="transport-row">
             <div class="btn-group">
-              <button id="btnBack5" type="button" class="p-btn" title="Reculer de 5 secondes">⏪ -5 s</button>
-              <button id="btnPlayPause" type="button" class="p-btn active">▶ Lecture</button>
-              <button id="btnFwd5" type="button" class="p-btn" title="Avancer de 5 secondes">+5 s ⏩</button>
-              <button id="btnLoop" type="button" class="p-btn" title="Lecture en boucle">🔁 Boucle</button>
+              <button id="btnBack5" type="button" class="p-btn" title="Reculer de 5 secondes">âª -5 s</button>
+              <button id="btnPlayPause" type="button" class="p-btn active">â–¶ Lecture</button>
+              <button id="btnFwd5" type="button" class="p-btn" title="Avancer de 5 secondes">+5 s â©</button>
+              <button id="btnLoop" type="button" class="p-btn" title="Lecture en boucle">ðŸ” Boucle</button>
             </div>
             <div class="btn-group">
-              <button id="btnFullscreen" type="button" class="p-btn" title="Plein écran">⛶ Plein écran</button>
-              <button id="btnDownloadMp4" type="button" class="p-btn dl" title="Télécharger la vidéo MP4">⬇ Télécharger MP4</button>
+              <button id="btnFullscreen" type="button" class="p-btn" title="Plein Ã©cran">â›¶ Plein Ã©cran</button>
+              <button id="btnDownloadMp4" type="button" class="p-btn dl" title="TÃ©lÃ©charger la vidÃ©o MP4">â¬‡ TÃ©lÃ©charger MP4</button>
             </div>
           </div>
 
           <div class="speed-row">
             <span class="speed-lbl">Vitesse :</span>
-            <button type="button" class="spd-chip" data-spd="0.25">0.25×</button>
-            <button type="button" class="spd-chip" data-spd="0.5">0.5×</button>
-            <button type="button" class="spd-chip" data-spd="0.75">0.75×</button>
-            <button type="button" class="spd-chip active" data-spd="1">1×</button>
-            <button type="button" class="spd-chip" data-spd="1.25">1.25×</button>
-            <button type="button" class="spd-chip" data-spd="1.5">1.5×</button>
-            <button type="button" class="spd-chip" data-spd="2">2×</button>
+            <button type="button" class="spd-chip" data-spd="0.25">0.25Ã—</button>
+            <button type="button" class="spd-chip" data-spd="0.5">0.5Ã—</button>
+            <button type="button" class="spd-chip" data-spd="0.75">0.75Ã—</button>
+            <button type="button" class="spd-chip active" data-spd="1">1Ã—</button>
+            <button type="button" class="spd-chip" data-spd="1.25">1.25Ã—</button>
+            <button type="button" class="spd-chip" data-spd="1.5">1.5Ã—</button>
+            <button type="button" class="spd-chip" data-spd="2">2Ã—</button>
             <div class="speed-slider-box">
               <input id="rngSpeed" type="range" min="0.25" max="2" step="0.05" value="1" />
-              <span id="spdReadout" class="speed-readout">1.00×</span>
+              <span id="spdReadout" class="speed-readout">1.00Ã—</span>
             </div>
           </div>
 
           <div class="chapters-box">
-            <div class="chapters-lbl">Accès direct par zone / pièce :</div>
+            <div class="chapters-lbl">AccÃ¨s direct par zone / piÃ¨ce :</div>
             <div id="chaptersStrip" class="chapters-strip"></div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Section C: 7 HD 360° Panoramas -->
+    <!-- Section C: 7 HD 360Â° Panoramas -->
     <section class="section">
       <div class="sec-head">
-        <h2>🌐 Panoramas 360° Haute Définition par pièce (32 MP)</h2>
-        <p>Photos 360° ultra-nettes avec rotation automatique, zoom tactile et passage rapide d'une pièce à l'autre.</p>
+        <h2>ðŸŒ Panoramas 360Â° Haute DÃ©finition par piÃ¨ce (32 MP)</h2>
+        <p>Photos 360Â° ultra-nettes avec rotation automatique, zoom tactile et passage rapide d'une piÃ¨ce Ã  l'autre.</p>
       </div>
       <div id="gridPanos" class="grid"></div>
     </section>
@@ -555,9 +555,9 @@
     <div class="tips">
       <strong>Astuces de navigation (Smartphone &amp; PC) :</strong>
       <ul>
-        <li><strong>Visites 3D :</strong> touchez un anneau lumineux au sol (ou le nom d'une pièce en haut) pour vous y déplacer en douceur, puis laissez tourner le panorama 360° ou prenez la main au doigt / à la souris.</li>
-        <li><strong>Mode double joystick :</strong> ouvrez le menu en bas à droite de la vue 3D et activez <em>Commandes de jeu</em> (joystick gauche = marcher, joystick droit = orienter le regard).</li>
-        <li><strong>Vidéos :</strong> cliquez sur n'importe quelle pièce sous le lecteur pour sauter directement à son tour 360°, ou ralentissez encore à <code>0.5×</code> / <code>0.75×</code> pour observer un détail.</li>
+        <li><strong>Visites 3D :</strong> touchez un anneau lumineux au sol (ou le nom d'une piÃ¨ce en haut) pour vous y dÃ©placer en douceur, puis laissez tourner le panorama 360Â° ou prenez la main au doigt / Ã  la souris.</li>
+        <li><strong>Mode double joystick :</strong> ouvrez le menu en bas Ã  droite de la vue 3D et activez <em>Commandes de jeu</em> (joystick gauche = marcher, joystick droit = orienter le regard).</li>
+        <li><strong>VidÃ©os :</strong> cliquez sur n'importe quelle piÃ¨ce sous le lecteur pour sauter directement Ã  son tour 360Â°, ou ralentissez encore Ã  <code>0.5Ã—</code> / <code>0.75Ã—</code> pour observer un dÃ©tail.</li>
       </ul>
     </div>
   </div>
@@ -566,7 +566,7 @@
     const SUPABASE_URL = "https://xdtmhigtcmvkkyhnjxkv.supabase.co";
     const PUBLISHABLE_KEY = "sb_publishable_OsXSTmrQWZtqqHIu431YEQ_m5AbzMC7";
     const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
-    const SIGNED_CACHE_KEY = "visite3d_signed_urls_v5";
+    const SIGNED_CACHE_KEY = "visite3d_signed_urls_v6";
     try { ["v1", "v2", "v3", "v4"].forEach((v) => sessionStorage.removeItem("visite3d_signed_urls_" + v)); } catch {}
 
     const sb = window.supabase.createClient(SUPABASE_URL, PUBLISHABLE_KEY, {
@@ -617,7 +617,7 @@
       const btn = document.getElementById("btnSendCode");
       btn.disabled = true;
       const origTxt = btn.textContent;
-      btn.textContent = "Vérification en cours…";
+      btn.textContent = "VÃ©rification en coursâ€¦";
       try {
         pendingEmail = inpEmail.value.trim().toLowerCase();
         pendingPassword = inpPass.value;
@@ -633,12 +633,12 @@
         otpMode = data.mode || "custom_otp";
         step1Form.classList.add("hidden");
         step2Form.classList.remove("hidden");
-        authSubtitle.textContent = "Un code de vérification à 6 chiffres a été envoyé à " + pendingEmail + ".";
-        showMsg(data.message || "Code envoyé ! Vérifiez votre boîte de réception (et vos indésirables).", false);
+        authSubtitle.textContent = "Un code de vÃ©rification Ã  6 chiffres a Ã©tÃ© envoyÃ© Ã  " + pendingEmail + ".";
+        showMsg(data.message || "Code envoyÃ© ! VÃ©rifiez votre boÃ®te de rÃ©ception (et vos indÃ©sirables).", false);
         inpCode.value = "";
         inpCode.focus();
       } catch (err) {
-        showMsg("Erreur réseau : " + err.message, true);
+        showMsg("Erreur rÃ©seau : " + err.message, true);
       } finally {
         btn.disabled = false;
         btn.textContent = origTxt;
@@ -649,7 +649,7 @@
       hideMsg();
       step2Form.classList.add("hidden");
       step1Form.classList.remove("hidden");
-      authSubtitle.textContent = "Accès privé protégé. Saisissez votre adresse e-mail et le mot de passe d'invitation pour recevoir votre code d'accès.";
+      authSubtitle.textContent = "AccÃ¨s privÃ© protÃ©gÃ©. Saisissez votre adresse e-mail et le mot de passe d'invitation pour recevoir votre code d'accÃ¨s.";
     });
 
     document.getElementById("btnResendCode").addEventListener("click", async () => {
@@ -660,7 +660,7 @@
         email: pendingEmail,
         password: pendingPassword,
       });
-      showMsg(ok ? "Nouveau code envoyé par e-mail." : (data.error || "Erreur lors du renvoi."), !ok);
+      showMsg(ok ? "Nouveau code envoyÃ© par e-mail." : (data.error || "Erreur lors du renvoi."), !ok);
     });
 
     step2Form.addEventListener("submit", async (e) => {
@@ -669,7 +669,7 @@
       const btn = document.getElementById("btnVerifyCode");
       btn.disabled = true;
       const origTxt = btn.textContent;
-      btn.textContent = "Ouverture de la visite…";
+      btn.textContent = "Ouverture de la visiteâ€¦";
       try {
         const code = inpCode.value.trim().replace(/\s+/g, "");
         if (otpMode === "custom_otp") {
@@ -697,13 +697,13 @@
             type: "email",
           });
           if (otpErr || !otpData?.session) {
-            showMsg("Code invalide ou expiré.", true);
+            showMsg("Code invalide ou expirÃ©.", true);
             return;
           }
           const confirmRes = await callAuthGate({ action: "confirm_native_otp" }, otpData.session.access_token);
           if (!confirmRes.ok) {
             await sb.auth.signOut();
-            showMsg(confirmRes.data.error || "Autorisation refusée.", true);
+            showMsg(confirmRes.data.error || "Autorisation refusÃ©e.", true);
             return;
           }
         }
@@ -713,7 +713,7 @@
         sessionStorage.removeItem(SIGNED_CACHE_KEY);
         await bootAuthenticatedPortal();
       } catch (err) {
-        showMsg("Erreur réseau : " + err.message, true);
+        showMsg("Erreur rÃ©seau : " + err.message, true);
       } finally {
         btn.disabled = false;
         btn.textContent = origTxt;
@@ -734,7 +734,7 @@
       inpPass.value = "";
       inpCode.value = "";
       hideMsg();
-      document.title = "Visite Virtuelle 3D — Accès Privé";
+      document.title = "Visite Virtuelle 3D â€” AccÃ¨s PrivÃ©";
       authShell.classList.remove("hidden");
     });
 
@@ -746,7 +746,7 @@
         }
       } catch {}
       const { data, error } = await sb.storage.from("maison-private").createSignedUrls(paths, 7200);
-      if (error || !data) throw new Error(error?.message || "Impossible de signer les URLs privées.");
+      if (error || !data) throw new Error(error?.message || "Impossible de signer les URLs privÃ©es.");
       const map = {};
       for (const row of data) {
         if (row.path && row.signedUrl) map[row.path] = row.signedUrl;
@@ -773,7 +773,7 @@
         localStorage.removeItem("visite3d_login_ts");
         authShell.classList.remove("hidden");
         portalWrap.classList.add("hidden");
-        showMsg("Votre session de 30 jours a expiré. Veuillez vous reconnecter.", true);
+        showMsg("Votre session de 30 jours a expirÃ©. Veuillez vous reconnecter.", true);
         return;
       }
 
@@ -800,7 +800,7 @@
         await sb.auth.signOut();
         authShell.classList.remove("hidden");
         portalWrap.classList.add("hidden");
-        showMsg("Votre session n'est plus autorisée. Veuillez saisir le mot de passe.", true);
+        showMsg("Votre session n'est plus autorisÃ©e. Veuillez saisir le mot de passe.", true);
         return;
       }
 
@@ -840,7 +840,7 @@
       const secGlb = document.getElementById("secModeleGlb");
       if (manifestData.modele3d) {
         const m = manifestData.modele3d;
-        document.getElementById("glbSecTitle").textContent = m.sectionTitle || "🏗️ Modèle Architectural 3D (.GLB)";
+        document.getElementById("glbSecTitle").textContent = m.sectionTitle || "ðŸ—ï¸ ModÃ¨le Architectural 3D (.GLB)";
         document.getElementById("glbSecSub").textContent = m.sectionSubtitle || "";
         const host = document.getElementById("glbCardHost");
         const thumbUrl = signedUrlMap[m.thumbPath] || "";
@@ -848,19 +848,19 @@
           <div class="glb-hero">
             <a class="glb-hero-thumb" href="modele3d.html">
               <img src="${thumbUrl}" alt="${m.cardTitle || ""}" loading="lazy" />
-              <span class="badge">${m.badge || "Modèle 3D · .GLB"}</span>
+              <span class="badge">${m.badge || "ModÃ¨le 3D Â· .GLB"}</span>
             </a>
             <div class="glb-hero-body">
               <a class="glb-hero-title" href="modele3d.html">${m.cardTitle || ""}</a>
               <div class="glb-hero-desc">${m.description || ""}</div>
               <div class="glb-pills-row">
-                <a class="glb-quick-link primary" href="modele3d.html">Explorer le modèle 3D →</a>
-                <a class="glb-quick-link" href="modele3d.html?view=drone">🛸 Vue Drone 360°</a>
-                <a class="glb-quick-link" href="modele3d.html?view=interior">🚶 Intérieur (1,65 m)</a>
-                <a class="glb-quick-link" href="modele3d.html?cut=rdc&nofurn=1">📐 Coupe RDC sans meubles</a>
-                <a class="glb-quick-link" href="modele3d.html?cut=e1">📐 Coupe 1er Étage</a>
+                <a class="glb-quick-link primary" href="modele3d.html">Explorer le modÃ¨le 3D â†’</a>
+                <a class="glb-quick-link" href="modele3d.html?view=drone">ðŸ›¸ Vue Drone 360Â°</a>
+                <a class="glb-quick-link" href="modele3d.html?view=interior">ðŸš¶ IntÃ©rieur (1,65 m)</a>
+                <a class="glb-quick-link" href="modele3d.html?cut=rdc&nofurn=1">ðŸ“ Coupe RDC sans meubles</a>
+                <a class="glb-quick-link" href="modele3d.html?cut=e1">ðŸ“ Coupe 1er Ã‰tage</a>
               </div>
-              <div class="glb-note">ℹ️ ${m.disclaimer || ""}</div>
+              <div class="glb-note">â„¹ï¸ ${m.disclaimer || ""}</div>
             </div>
           </div>`;
         secGlb.classList.remove("hidden");
@@ -883,12 +883,12 @@
           <div class="card-body">
             <div class="card-title">${s.cardTitle}</div>
             <div class="card-desc">${s.description}</div>
-            <span class="cta">Explorer en 3D →</span>
+            <span class="cta">Explorer en 3D â†’</span>
           </div>`;
         grid3d.appendChild(a);
       }
 
-      // 2. 360° Panoramas cards
+      // 2. 360Â° Panoramas cards
       const gridPanos = document.getElementById("gridPanos");
       gridPanos.innerHTML = "";
       for (const p of manifestData.panos360) {
@@ -898,12 +898,12 @@
         a.innerHTML = `
           <div class="thumb">
             <img src="${signedUrlMap[p.thumbPath] || ""}" alt="${p.title}" loading="lazy" />
-            <span class="badge">Panorama 360° · 32 MP</span>
+            <span class="badge">Panorama 360Â° Â· 32 MP</span>
           </div>
           <div class="card-body">
             <div class="card-title">${p.title}</div>
             <div class="card-desc">${p.description}</div>
-            <span class="cta">Ouvrir la vue 360° →</span>
+            <span class="cta">Ouvrir la vue 360Â° â†’</span>
           </div>`;
         gridPanos.appendChild(a);
       }
@@ -919,7 +919,7 @@
           <img src="${signedUrlMap[v.thumbPath] || ""}" alt="${v.title}" />
           <div class="vid-tab-info">
             <div class="vid-tab-title">${v.title}</div>
-            <div class="vid-tab-sub">${fmtTime(v.durationSec)} · ${v.chapters.length} zones</div>
+            <div class="vid-tab-sub">${fmtTime(v.durationSec)} Â· ${v.chapters.length} zones</div>
           </div>`;
         btn.addEventListener("click", () => selectVideo(idx, true));
         vidTabs.appendChild(btn);
@@ -994,7 +994,7 @@
 
     function updatePlayStateUI() {
       const paused = videoEl.paused;
-      btnPlayPause.textContent = paused ? "▶ Lecture" : "⏸ Pause";
+      btnPlayPause.textContent = paused ? "â–¶ Lecture" : "â¸ Pause";
       btnPlayPause.classList.toggle("active", !paused);
       bigPlayOverlay.style.opacity = paused ? "1" : "0";
       bigPlayOverlay.style.pointerEvents = paused ? "auto" : "none";
@@ -1086,12 +1086,12 @@
       const v = manifestData.videos[activeVideoIdx];
       const btn = document.getElementById("btnDownloadMp4");
       const orig = btn.textContent;
-      btn.textContent = "⏳ Préparation…";
+      btn.textContent = "â³ PrÃ©parationâ€¦";
       try {
         const { data, error } = await sb.storage
           .from("maison-private")
           .createSignedUrl(v.videoPath, 3600, { download: v.slug + ".mp4" });
-        if (error || !data?.signedUrl) throw new Error(error?.message || "Erreur de téléchargement");
+        if (error || !data?.signedUrl) throw new Error(error?.message || "Erreur de tÃ©lÃ©chargement");
         const a = document.createElement("a");
         a.href = data.signedUrl;
         a.download = v.slug + ".mp4";
@@ -1099,7 +1099,7 @@
         a.click();
         a.remove();
       } catch (err) {
-        alert("Impossible de lancer le téléchargement : " + err.message);
+        alert("Impossible de lancer le tÃ©lÃ©chargement : " + err.message);
       } finally {
         btn.textContent = orig;
       }
@@ -1110,7 +1110,7 @@
       localStorage.setItem("visite3d_video_speed", String(currentPlaybackSpeed));
       videoEl.playbackRate = currentPlaybackSpeed;
       rngSpeed.value = String(currentPlaybackSpeed);
-      spdReadout.textContent = currentPlaybackSpeed.toFixed(2) + "×";
+      spdReadout.textContent = currentPlaybackSpeed.toFixed(2) + "Ã—";
       document.querySelectorAll(".spd-chip").forEach((chip) => {
         chip.classList.toggle("active", Math.abs(Number(chip.dataset.spd) - currentPlaybackSpeed) < 0.01);
       });
