@@ -1,0 +1,59 @@
+{
+  "name": "Visite Virtuelle 3D",
+  "short_name": "Visite 3D",
+  "description": "Maquette architecturale 3D (.GLB), scènes 3D Gaussian Splatting, vidéos et panoramas 360° HD.",
+  "lang": "fr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#0b0f17",
+  "theme_color": "#0b0f17",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Maquette 3D (.GLB)",
+      "short_name": "Maquette 3D",
+      "url": "./modele3d.html",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Panoramas 360° HD",
+      "short_name": "360° HD",
+      "url": "./pano360.html",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Extérieur 3DGS",
+      "short_name": "Extérieur",
+      "url": "./viewer3d.html?scene=01_exterieur_maison",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Rez-de-chaussée 3DGS",
+      "short_name": "RDC 3D",
+      "url": "./viewer3d.html?scene=02_rez_de_chaussee",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}
