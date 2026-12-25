@@ -2576,11 +2576,52 @@
             hookLeftJoystick();
         };
 
+        // Register exact view-state serializer & ?cam= restoration for hud_controls.js ("Copier vue")
+        window.__MT_VIEW_STATE__ = {
+            get() {
+                if (!viewer.cameraManager || !viewer.cameraManager.camera) return null;
+                const cam = viewer.cameraManager.camera;
+                const r3 = (n) => Number(n).toFixed(3);
+                const r2 = (n) => Number(n).toFixed(2);
+                return {
+                    cam: [r3(cam.position.x), r3(cam.position.y), r3(cam.position.z), r2(cam.angles.x), r2(cam.angles.y), r2(cam.fov || 60)].join(',')
+                };
+            }
+        };
+
+        function applyUrlCameraIfPresent() {
+            const camStr = new URLSearchParams(location.search).get('cam');
+            if (!camStr || !viewer.cameraManager || !viewer.cameraManager.camera) return false;
+            const parts = camStr.split(',').map(Number);
+            if (parts.length < 6 || parts.some((n) => !Number.isFinite(n))) return false;
+            const cam = viewer.cameraManager.camera;
+            autoPlaying = false;
+            transition = null;
+            mode = 'free';
+            eyeHeightLock = false;
+            currentEyeY = parts[1];
+            roomFov = parts[5];
+            cam.position.set(parts[0], parts[1], parts[2]);
+            cam.angles.set(parts[3], parts[4], 0);
+            cam.fov = parts[5];
+            state.cameraMode = 'fly';
+            state.animationPaused = true;
+            viewer.cameraManager.snap();
+            app.renderNextFrame = true;
+            if (typeof updateDockUI === 'function') updateDockUI();
+            if (typeof updateAltitudeUI === 'function') updateAltitudeUI();
+            return true;
+        }
+
         if (state.loaded) {
             onSceneReady();
+            setTimeout(applyUrlCameraIfPresent, 80);
         } else {
             events.once('firstFrame', () => {
-                setTimeout(onSceneReady, 60);
+                setTimeout(() => {
+                    onSceneReady();
+                    setTimeout(applyUrlCameraIfPresent, 80);
+                }, 60);
             });
         }
 

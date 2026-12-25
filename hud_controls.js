@@ -309,6 +309,96 @@
     wakeHud();
   }
 
+  function copyTextToClipboard(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+    }
+    return fallbackCopy(text);
+  }
+
+  function fallbackCopy(text) {
+    return new Promise((resolve, reject) => {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0;';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        const ok = document.execCommand('copy');
+        ta.remove();
+        if (ok) resolve();
+        else reject(new Error('execCommand copy failed'));
+      } catch (e) {
+        reject(e);
+      }
+    });
+  }
+
+  function buildShareableViewUrl() {
+    const url = new URL(location.href);
+    let camVal = null;
+
+    if (window.__MT_VIEW_STATE__ && typeof window.__MT_VIEW_STATE__.get === 'function') {
+      const st = window.__MT_VIEW_STATE__.get();
+      if (st && st.cam) camVal = st.cam;
+      if (st && st.extraParams) {
+        Object.entries(st.extraParams).forEach(([k, v]) => {
+          if (v === null || v === undefined || v === '') url.searchParams.delete(k);
+          else url.searchParams.set(k, String(v));
+        });
+      }
+    } else if (window.__mtHandle && window.__mtHandle.viewer && window.__mtHandle.viewer.cameraManager) {
+      // Fallback for standalone SuperSplat 3DGS HTML pages
+      const cam = window.__mtHandle.viewer.cameraManager.camera;
+      if (cam && cam.position && cam.angles) {
+        const r = (n) => Number(n).toFixed(3);
+        const d = (n) => Number(n).toFixed(2);
+        camVal = [r(cam.position.x), r(cam.position.y), r(cam.position.z), d(cam.angles.x), d(cam.angles.y), d(cam.fov || 60)].join(',');
+      }
+    }
+
+    if (camVal) {
+      url.searchParams.set('cam', camVal);
+    }
+    return url.toString();
+  }
+
+  function copyViewLink() {
+    const shareUrl = buildShareableViewUrl();
+    copyTextToClipboard(shareUrl)
+      .then(() => showToast('🔗 URL de cette vue copiée !'))
+      .catch(() => {
+        window.prompt('Copiez ce lien vers la vue exacte :', shareUrl);
+      });
+  }
+
+  // Fallback auto-restore for standalone SuperSplat 3DGS pages (01..03_*.html) that don't register __MT_VIEW_STATE__
+  function tryFallback3dgsRestore() {
+    const camStr = new URLSearchParams(location.search).get('cam');
+    if (!camStr || window.__MT_VIEW_STATE__) return;
+    const parts = camStr.split(',').map(Number);
+    if (parts.length < 6 || parts.some((n) => !Number.isFinite(n))) return;
+    let tries = 0;
+    const timer = setInterval(() => {
+      tries++;
+      if (window.__MT_VIEW_STATE__ || tries > 60) { clearInterval(timer); return; }
+      const h = window.__mtHandle;
+      if (h && h.viewer && h.viewer.cameraManager && h.viewer.cameraManager.camera) {
+        clearInterval(timer);
+        setTimeout(() => {
+          const cam = h.viewer.cameraManager.camera;
+          cam.position.set(parts[0], parts[1], parts[2]);
+          cam.angles.set(parts[3], parts[4], 0);
+          cam.fov = parts[5];
+          if (h.state) { h.state.cameraMode = 'fly'; h.state.animationPaused = true; }
+          h.viewer.cameraManager.snap();
+          if (h.app) h.app.renderNextFrame = true;
+        }, 250);
+      }
+    }, 250);
+  }
+
   function mountToolbar() {
     if (document.getElementById('mtHudQuickTools')) return;
     injectStyles();
@@ -328,6 +418,18 @@
       takeScreenshot();
     });
 
+    const btnLink = document.createElement('button');
+    btnLink.id = 'mtHudCopyLinkBtn';
+    btnLink.type = 'button';
+    btnLink.className = 'mt-qbtn';
+    btnLink.textContent = '🔗 Copier vue';
+    btnLink.title = 'Copier une URL qui rouvre exactement cette vue (angle, zoom, altitude) (L)';
+    btnLink.addEventListener('click', (e) => {
+      e.stopPropagation();
+      wakeHud();
+      copyViewLink();
+    });
+
     const btnToggle = document.createElement('button');
     btnToggle.id = 'mtHudToggleBtn';
     btnToggle.type = 'button';
@@ -340,13 +442,14 @@
     });
 
     wrap.appendChild(btnShot);
+    wrap.appendChild(btnLink);
     wrap.appendChild(btnToggle);
     wrap.addEventListener('pointerenter', wakeHud, { passive: true });
     wrap.addEventListener('pointerdown', wakeHud, { passive: true });
     wrap.addEventListener('touchstart', wakeHud, { passive: true });
     document.body.appendChild(wrap);
 
-    // Keyboard shortcuts: H = hide/show controls, P = screenshot (ignore when typing in inputs)
+    // Keyboard shortcuts: H = hide/show controls, P = screenshot, L = copy view URL
     window.addEventListener('keydown', (e) => {
       if (e.target && /^(INPUT|TEXTAREA|SELECT)$/i.test(e.target.tagName)) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -355,6 +458,8 @@
         setHudHidden(!hudHidden);
       } else if (k === 'p') {
         takeScreenshot();
+      } else if (k === 'l') {
+        copyViewLink();
       }
     });
 
@@ -364,6 +469,7 @@
     mo.observe(document.body, { childList: true, subtree: false });
     setTimeout(tagControlPanels, 800);
     setTimeout(tagControlPanels, 2500);
+    tryFallback3dgsRestore();
     wakeHud();
   }
 

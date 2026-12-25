@@ -2513,8 +2513,54 @@
         const roomParam = params.get('room');
         const presetParam = params.get('preset');
         const viewParam = params.get('view');
+        const camParam = params.get('cam');
+        const sunParam = params.get('sun');
+        if (sunParam && Number.isFinite(Number(sunParam))) {
+          state.sunHour = Math.max(7, Math.min(20, Number(sunParam)));
+          document.getElementById('rngSunHour').value = String(state.sunHour);
+          updateSunFromHour(state.sunHour);
+        }
 
-        if (roomParam) {
+        if (camParam) {
+          const parts = camParam.split(',').map(Number);
+          if (parts.length >= 7 && parts.every((n) => Number.isFinite(n))) {
+            const isInt = (parts[7] === 1) || (viewParam === 'interior');
+            setMode(isInt ? 'interior' : 'drone', { instant: true, skipCameraMove: true });
+            state.droneAuto = false;
+            state.spin360 = false;
+            camera.position.set(parts[0], parts[1], parts[2]);
+            if (isInt) {
+              fpYaw = parts[3];
+              fpPitch = parts[4];
+              state.fov = Math.max(35, Math.min(95, parts[5]));
+              state.lockEyeHeight = parts[6] === 1;
+              state.freeEyeY = parts[1];
+              if (state.lockEyeHeight) state.currentFloorY = parts[1] - EYE_HEIGHT_M;
+              camera.fov = state.fov;
+              camera.updateProjectionMatrix();
+              const fwd = new THREE.Vector3(
+                Math.sin(fpYaw) * Math.cos(fpPitch),
+                Math.sin(fpPitch),
+                Math.cos(fpYaw) * Math.cos(fpPitch)
+              );
+              camera.lookAt(camera.position.clone().add(fwd));
+              syncHeightLockUI();
+              syncSpinUI();
+            } else {
+              orbit.target.set(parts[3], parts[4], parts[5]);
+              state.fov = Math.max(35, Math.min(95, parts[6]));
+              camera.fov = state.fov;
+              camera.updateProjectionMatrix();
+              orbit.update();
+              syncDroneSlidersFromCamera();
+              syncDroneUI();
+            }
+            const rngFovEl = document.getElementById('rngFov');
+            const valFovEl = document.getElementById('valFov');
+            if (rngFovEl) rngFovEl.value = String(Math.round(state.fov));
+            if (valFovEl) valFovEl.textContent = Math.round(state.fov) + '°';
+          }
+        } else if (roomParam) {
           teleportToRoom(roomParam, { instant: true });
         } else if (viewParam === 'interior') {
           setMode('interior', { instant: true });
@@ -2523,6 +2569,35 @@
           if (presetParam) applyDronePreset(presetParam, { instant: true });
           else if (cutParam === 'rdc' || cutParam === 'e1') setCutaway(cutParam, { adjustCamera: true, instant: true });
         }
+
+        // Register exact view-state serializer for hud_controls.js ("Copier vue")
+        window.__MT_VIEW_STATE__ = {
+          get() {
+            const r3 = (n) => Number(n).toFixed(3);
+            const r4 = (n) => Number(n).toFixed(4);
+            const r1 = (n) => Number(n).toFixed(1);
+            const extraParams = {
+              view: state.mode,
+              cut: state.cutaway,
+              meubles: state.showFurniture ? '1' : '0',
+              doors: state.doorsOpen ? '1' : '0',
+              sun: r1(state.sunHour),
+              room: null,
+              preset: null,
+              nofurn: null
+            };
+            if (state.mode === 'interior') {
+              return {
+                cam: [r3(camera.position.x), r3(camera.position.y), r3(camera.position.z), r4(fpYaw), r4(fpPitch), r1(camera.fov), state.lockEyeHeight ? 1 : 0, 1].join(','),
+                extraParams
+              };
+            }
+            return {
+              cam: [r3(camera.position.x), r3(camera.position.y), r3(camera.position.z), r3(orbit.target.x), r3(orbit.target.y), r3(orbit.target.z), r1(camera.fov), 0].join(','),
+              extraParams
+            };
+          }
+        };
 
         state.loaded = true;
         setProgress(100, 'Prêt !', '100 %');

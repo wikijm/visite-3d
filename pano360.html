@@ -247,13 +247,25 @@
       auth: { persistSession: true, autoRefreshToken: true }
     });
     let panosList = [];
+    let initialCamParam = new URLSearchParams(location.search).get("cam");
+    window.__MT_VIEW_STATE__ = {
+      get() {
+        return {
+          cam: [yaw.toFixed(4), pitch.toFixed(4), fovDeg.toFixed(1)].join(",")
+        };
+      }
+    };
+
     const signedPanoCache = {};
     const loaderPill = document.getElementById("loaderPill");
 
     async function loadRoom(slug) {
       const room = panosList.find((p) => p.slug === slug) || panosList[0];
       if (!room) return;
-      history.replaceState(null, "", `?room=${encodeURIComponent(room.slug)}`);
+      const nextSearch = initialCamParam
+        ? `?room=${encodeURIComponent(room.slug)}&cam=${encodeURIComponent(initialCamParam)}`
+        : `?room=${encodeURIComponent(room.slug)}`;
+      history.replaceState(null, "", nextSearch);
       document.getElementById("roomTitleLbl").textContent = room.title;
       document.title = room.title + " — Panorama 360°";
       document.querySelectorAll(".nav-chip").forEach((c) => c.classList.toggle("active", c.dataset.slug === room.slug));
@@ -332,7 +344,26 @@
           ok = uploadSourceToTexture(img, true);
         }
         texReady = true;
-        yaw = 0; pitch = 0;
+        if (initialCamParam) {
+          const parts = initialCamParam.split(",").map(Number);
+          initialCamParam = null;
+          if (parts.length >= 3 && parts.every((n) => Number.isFinite(n))) {
+            yaw = parts[0];
+            pitch = Math.max(-1.45, Math.min(1.45, parts[1]));
+            fovDeg = Math.max(32, Math.min(105, parts[2]));
+            playing = false;
+            const bp = document.getElementById("btnPlay");
+            if (bp) { bp.classList.remove("active"); bp.textContent = "▶ Tourner 360°"; }
+            const rz = document.getElementById("rngZoom");
+            const vz = document.getElementById("valZoom");
+            if (rz) rz.value = String(Math.round(fovDeg));
+            if (vz) vz.textContent = Math.round(fovDeg) + "°";
+          } else {
+            yaw = 0; pitch = 0;
+          }
+        } else {
+          yaw = 0; pitch = 0;
+        }
         loaderPill.style.display = "none";
       };
       img.onerror = () => {
