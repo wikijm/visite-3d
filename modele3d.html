@@ -130,6 +130,17 @@
       color: #ffffff;
       box-shadow: 0 4px 14px rgba(217, 119, 6, 0.35);
     }
+    .btn-ui.doors-open {
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.92) 0%, rgba(2, 132, 199, 0.95) 100%);
+      border-color: rgba(186, 230, 253, 0.9);
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(14, 165, 233, 0.32);
+    }
+    .btn-ui.doors-closed {
+      background: rgba(51, 65, 85, 0.88);
+      border-color: rgba(148, 163, 184, 0.75);
+      color: #e2e8f0;
+    }
 
     /* Segmented mode group */
     .seg-group {
@@ -521,6 +532,11 @@
           🪑 Meubles : Affichés
         </button>
 
+        <!-- Instant Open / Close Interior Doors Button -->
+        <button id="btnToggleDoors" type="button" class="btn-ui doors-open" title="Ouvrir ou fermer les 9 portes intérieures battantes">
+          🚪 Portes : Ouvertes
+        </button>
+
         <!-- Cutaway / Dollhouse Floor Selector -->
         <div class="seg-group" role="group" aria-label="Coupe d'étages">
           <button id="btnCutFull" type="button" class="seg-btn active" title="Maison complète avec toitures">🏠 Complète</button>
@@ -567,6 +583,10 @@
       <div class="opt-row">
         <label for="chkFurniture">🪑 Mobilier amovible</label>
         <input id="chkFurniture" type="checkbox" checked />
+      </div>
+      <div class="opt-row" id="optRowDoors">
+        <label for="chkDoors">🚪 Portes intérieures ouvertes</label>
+        <input id="chkDoors" type="checkbox" checked />
       </div>
       <div class="opt-row">
         <label for="chkFixtures">🚿 Équipements fixes (Cuisine / SDB)</label>
@@ -993,12 +1013,16 @@
 
     const walkableMeshes = [];
     const measurableMeshes = [];
+    const interiorDoorPivots = [];
+    let doorAnimCurrent = 1.0;
+    let doorAnimTarget = 1.0;
 
     const state = {
       loaded: false,
       mode: 'drone',          // 'drone' | 'interior'
       cutaway: 'full',        // 'full' | 'e1' | 'rdc'
       showFurniture: true,
+      doorsOpen: true,
       showFixtures: true,
       showVegetation: true,
       showTerrain: true,
@@ -1031,6 +1055,7 @@
       for (const k of Object.keys(layerBuckets)) layerBuckets[k].length = 0;
       walkableMeshes.length = 0;
       measurableMeshes.length = 0;
+      interiorDoorPivots.length = 0;
 
       const exactKeys = [
         'Structure_RDC', 'Fixtures_RDC', 'Furniture_RDC',
@@ -1039,6 +1064,7 @@
         'Exterior_Terrain_Pool', 'Exterior_Vegetation'
       ];
       const foundExact = new Set();
+      const yAxis = new THREE.Vector3(0, 1, 0);
 
       root.traverse((obj) => {
         const nm = obj.name || '';
@@ -1051,7 +1077,21 @@
         if (/^Level\s*1er/i.test(nm)) {
           layerBuckets.Parent_E1_Wrappers.push(obj);
         }
+        const mDoor = nm.match(/^InteriorDoorPivot_(.+?)__open_([+-]?\d+(?:\.\d+)?)$/);
+        if (mDoor) {
+          const opId = mDoor[1];
+          const openDeg = Number(mDoor[2]);
+          const openRad = (openDeg * Math.PI) / 180;
+          const qOpen = obj.quaternion.clone();
+          const qDeltaClose = new THREE.Quaternion().setFromAxisAngle(yAxis, -openRad);
+          const qClosed = qOpen.clone().multiply(qDeltaClose);
+          interiorDoorPivots.push({ node: obj, name: nm, opId, openDeg, qOpen, qClosed });
+        }
       });
+
+      const hasDoors = interiorDoorPivots.length > 0;
+      document.getElementById('btnToggleDoors').classList.toggle('hidden', !hasDoors);
+      document.getElementById('optRowDoors').classList.toggle('hidden', !hasDoors);
 
       // Fallback bindings if an older GLB without all 10 explicit groups is loaded
       if (foundExact.size === 0) {
@@ -2027,6 +2067,28 @@
       state.showFurniture = Boolean(vis);
       applyVisibilityState();
     }
+    function syncDoorsUI() {
+      const btnDoors = document.getElementById('btnToggleDoors');
+      btnDoors.textContent = state.doorsOpen ? '🚪 Portes : Ouvertes' : '🚪 Portes : Fermées';
+      btnDoors.classList.toggle('doors-open', state.doorsOpen);
+      btnDoors.classList.toggle('doors-closed', !state.doorsOpen);
+      document.getElementById('chkDoors').checked = state.doorsOpen;
+    }
+    function applyDoorPivotsAt(t) {
+      const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      for (const d of interiorDoorPivots) {
+        d.node.quaternion.slerpQuaternions(d.qClosed, d.qOpen, ease);
+      }
+    }
+    function setDoorsOpen(open, { instant = false } = {}) {
+      state.doorsOpen = Boolean(open);
+      doorAnimTarget = state.doorsOpen ? 1.0 : 0.0;
+      if (instant) {
+        doorAnimCurrent = doorAnimTarget;
+        applyDoorPivotsAt(doorAnimCurrent);
+      }
+      syncDoorsUI();
+    }
     function setFixturesVisible(vis) {
       state.showFixtures = Boolean(vis);
       applyVisibilityState();
@@ -2035,7 +2097,11 @@
     document.getElementById('btnToggleFurniture').addEventListener('click', () => {
       setFurnitureVisible(!state.showFurniture);
     });
+    document.getElementById('btnToggleDoors').addEventListener('click', () => {
+      setDoorsOpen(!state.doorsOpen);
+    });
     document.getElementById('chkFurniture').addEventListener('change', (e) => setFurnitureVisible(e.target.checked));
+    document.getElementById('chkDoors').addEventListener('change', (e) => setDoorsOpen(e.target.checked));
     document.getElementById('chkFixtures').addEventListener('change', (e) => setFixturesVisible(e.target.checked));
     document.getElementById('chkVegetation').addEventListener('change', (e) => {
       state.showVegetation = e.target.checked;
@@ -2210,6 +2276,7 @@
       state.showFixtures = true;
       state.showVegetation = true;
       state.showTerrain = true;
+      setDoorsOpen(true);
       state.sunHour = 14.5;
       document.getElementById('rngSunHour').value = '14.5';
       updateSunFromHour(14.5);
@@ -2380,6 +2447,14 @@
         applyFpLook();
       }
 
+      // Animate interior doors smoothly toward open (1) or closed (0)
+      if (Math.abs(doorAnimCurrent - doorAnimTarget) > 0.0005) {
+        const step = dt / 0.38;
+        if (doorAnimCurrent < doorAnimTarget) doorAnimCurrent = Math.min(doorAnimTarget, doorAnimCurrent + step);
+        else doorAnimCurrent = Math.max(doorAnimTarget, doorAnimCurrent - step);
+        applyDoorPivotsAt(doorAnimCurrent);
+      }
+
       // Dynamic North Compass rotation: North in GLB world is +Z (or cfg.northVectorXZ)
       camera.getWorldDirection(worldDir);
       const nVec = appCfg?.northVectorXZ || [0, 1];
@@ -2423,6 +2498,11 @@
         if (params.get('nofurn') === '1' || params.get('meubles') === '0') {
           setFurnitureVisible(false);
         }
+        if (params.get('doors') === '0' || params.get('doors') === 'closed' || params.get('portes') === '0') {
+          setDoorsOpen(false, { instant: true });
+        } else {
+          syncDoorsUI();
+        }
         const cutParam = params.get('cut');
         if (cutParam && ['full', 'e1', 'rdc'].includes(cutParam)) {
           state.cutaway = cutParam;
@@ -2454,9 +2534,11 @@
           scene,
           renderer,
           groups: Object.fromEntries(Object.entries(layerBuckets).map(([k, v]) => [k, v.length])),
+          doors: interiorDoorPivots.map((d) => ({ name: d.name, opId: d.opId, openDeg: d.openDeg })),
           setMode: (m, opts) => setMode(m, opts),
           setCutaway: (c, opts) => setCutaway(c, opts),
           setFurnitureVisible,
+          setDoorsOpen,
           setFixturesVisible,
           teleportToRoom: (slug, opts) => teleportToRoom(slug, opts),
           applyDronePreset: (slug, opts) => applyDronePreset(slug, opts),
