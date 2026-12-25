@@ -1,0 +1,2257 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Modèle Architectural 3D — Accès Privé</title>
+  <script src="./supabase.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+    :root {
+      --bg0: #080a0f;
+      --glass: rgba(14, 18, 28, 0.82);
+      --glass-strong: rgba(12, 16, 25, 0.92);
+      --border: rgba(255, 255, 255, 0.16);
+      --accent: #ff731d;
+      --accent-soft: #ff9d52;
+      --txt: #eef3fa;
+      --muted: #a6b7cf;
+      --ok: #22c55e;
+      --info: #38bdf8;
+    }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg0); color: var(--txt);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+      touch-action: none;
+    }
+    .hidden { display: none !important; }
+    #canvasWrap { position: fixed; inset: 0; z-index: 1; }
+    #canvasWrap canvas { display: block; width: 100%; height: 100%; outline: none; }
+    body.measure-cursor #canvasWrap canvas { cursor: crosshair !important; }
+
+    /* ---- Loading Overlay with Precise MB / % Progress ---- */
+    .loader-overlay {
+      position: fixed; inset: 0; z-index: 100;
+      background: radial-gradient(circle at top, #1b2538 0%, #0b0f17 70%);
+      display: flex; align-items: center; justify-content: center; padding: 20px;
+      transition: opacity 0.32s ease;
+    }
+    .loader-card {
+      width: 100%; max-width: 440px;
+      padding: 26px 24px; border-radius: 22px;
+      background: rgba(16, 22, 34, 0.88);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.16);
+      box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+      text-align: center;
+    }
+    .loader-icon {
+      width: 52px; height: 52px; margin: 0 auto 14px;
+      border-radius: 15px;
+      background: rgba(255, 115, 29, 0.16);
+      border: 1px solid rgba(255, 157, 82, 0.45);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 25px;
+    }
+    .loader-title { font-size: 18px; font-weight: 800; letter-spacing: -0.01em; margin-bottom: 6px; }
+    .loader-stage { font-size: 13px; color: var(--muted); margin-bottom: 16px; line-height: 1.45; }
+    .progress-track {
+      width: 100%; height: 10px; border-radius: 99px;
+      background: rgba(255,255,255,0.1); overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .progress-fill {
+      height: 100%; width: 4%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #ff731d 0%, #ffb067 100%);
+      transition: width 0.12s linear;
+    }
+    .loader-stats {
+      margin-top: 10px;
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 12.5px; font-weight: 700; color: #dbe7f7;
+      font-variant-numeric: tabular-nums;
+    }
+    .loader-note {
+      margin-top: 14px; padding-top: 12px;
+      border-top: 1px solid rgba(255,255,255,0.09);
+      font-size: 11.5px; color: var(--muted); line-height: 1.45;
+    }
+
+    /* ---- Top HUD ---- */
+    .topbar {
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      left: 10px; right: 10px;
+      z-index: 35;
+      display: flex; flex-direction: column; gap: 7px;
+      pointer-events: none;
+    }
+    .toprow {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 7px; flex-wrap: wrap;
+    }
+    .top-left, .top-center, .top-right {
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    }
+    .pill, .btn-ui {
+      pointer-events: auto;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      height: 36px; padding: 0 12px; border-radius: 18px;
+      background: var(--glass);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      color: var(--txt); text-decoration: none;
+      font-size: 12.5px; font-weight: 700;
+      cursor: pointer; white-space: nowrap;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.38);
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+      touch-action: manipulation;
+    }
+    .pill:hover, .btn-ui:hover { border-color: rgba(255, 157, 82, 0.7); background: rgba(26, 33, 48, 0.9); }
+    .btn-ui:active, .pill:active { transform: scale(0.96); }
+    .btn-ui.active {
+      background: linear-gradient(135deg, #ff7b24 0%, #e95905 100%);
+      border-color: rgba(255, 195, 145, 0.92);
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(255, 115, 29, 0.42);
+    }
+    .btn-ui.furn-on {
+      background: linear-gradient(135deg, rgba(22, 163, 74, 0.94) 0%, rgba(21, 128, 61, 0.96) 100%);
+      border-color: rgba(134, 239, 172, 0.9);
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(22, 163, 74, 0.35);
+    }
+    .btn-ui.furn-off {
+      background: linear-gradient(135deg, rgba(217, 119, 6, 0.95) 0%, rgba(180, 83, 9, 0.96) 100%);
+      border-color: rgba(253, 224, 71, 0.9);
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(217, 119, 6, 0.35);
+    }
+
+    /* Segmented mode group */
+    .seg-group {
+      pointer-events: auto;
+      display: inline-flex; align-items: center;
+      padding: 3px; border-radius: 20px;
+      background: var(--glass-strong);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+      gap: 2px;
+    }
+    .seg-btn {
+      height: 30px; padding: 0 11px; border-radius: 16px;
+      border: none; background: transparent;
+      color: #c8d6ea; font-size: 12px; font-weight: 700;
+      cursor: pointer; white-space: nowrap;
+      transition: background 0.16s, color 0.16s;
+      touch-action: manipulation;
+    }
+    .seg-btn:hover { color: #fff; background: rgba(255,255,255,0.07); }
+    .seg-btn.active {
+      background: linear-gradient(135deg, #ff7b24 0%, #e95905 100%);
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(255, 115, 29, 0.45);
+    }
+
+    /* Dynamic North Compass */
+    .compass-btn {
+      pointer-events: auto;
+      width: 40px; height: 40px; border-radius: 50%;
+      background: var(--glass-strong);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.22);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; position: relative;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.45);
+      flex-shrink: 0;
+    }
+    .compass-btn:hover { border-color: var(--accent-soft); }
+    .compass-svg { width: 30px; height: 30px; transition: transform 0.06s linear; }
+
+    /* ---- Navigation Strip (Presets & Rooms by Floor) ---- */
+    .nav-bar {
+      pointer-events: auto;
+      display: flex; align-items: center; gap: 6px;
+      overflow-x: auto; scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      padding: 2px 2px;
+      touch-action: pan-x;
+    }
+    .nav-bar::-webkit-scrollbar { display: none; }
+    .lvl-tag {
+      flex-shrink: 0;
+      padding: 5px 10px; border-radius: 14px;
+      background: rgba(12, 16, 25, 0.88);
+      border: 1px solid rgba(255,255,255,0.22);
+      color: var(--accent-soft);
+      font-size: 11px; font-weight: 800; letter-spacing: 0.02em;
+      cursor: pointer; white-space: nowrap;
+    }
+    .lvl-tag.active {
+      background: rgba(255, 115, 29, 0.24);
+      border-color: var(--accent-soft);
+      color: #fff;
+    }
+    .nav-sep {
+      width: 1px; height: 20px; background: rgba(255,255,255,0.18); flex-shrink: 0; margin: 0 2px;
+    }
+    .nav-chip {
+      flex-shrink: 0;
+      padding: 6px 12px; border-radius: 16px;
+      background: rgba(16, 21, 32, 0.80);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.16);
+      color: #dce6f5; font-size: 12px; font-weight: 600;
+      cursor: pointer; white-space: nowrap;
+      transition: background 0.14s, border-color 0.14s;
+      touch-action: manipulation;
+    }
+    .nav-chip:hover { background: rgba(34, 44, 64, 0.9); border-color: rgba(255,255,255,0.3); }
+    .nav-chip.active {
+      background: rgba(255, 115, 29, 0.92);
+      border-color: rgba(255, 195, 145, 0.95);
+      color: #fff; font-weight: 700;
+    }
+    .nav-chip.preset-chip {
+      border-color: rgba(56, 189, 248, 0.35);
+      color: #e0f2fe;
+    }
+    .nav-chip.preset-chip.active {
+      background: rgba(14, 165, 233, 0.88);
+      border-color: #bae6fd;
+      color: #fff;
+    }
+
+    /* ---- Options Drawer (Right Side) ---- */
+    .options-drawer {
+      position: fixed;
+      top: calc(max(10px, env(safe-area-inset-top)) + 92px);
+      right: 12px;
+      width: min(320px, calc(100vw - 24px));
+      max-height: calc(100vh - 180px);
+      overflow-y: auto;
+      z-index: 38;
+      padding: 15px 16px;
+      border-radius: 20px;
+      background: var(--glass-strong);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.18);
+      box-shadow: 0 16px 42px rgba(0,0,0,0.6);
+      display: flex; flex-direction: column; gap: 13px;
+    }
+    .opt-sec-title {
+      font-size: 11px; font-weight: 800; text-transform: uppercase;
+      letter-spacing: 0.06em; color: var(--accent-soft);
+      margin-bottom: 4px;
+    }
+    .opt-row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; font-size: 12.5px; color: #e2ebf7;
+      padding: 4px 0;
+    }
+    .opt-row label { cursor: pointer; flex: 1; font-weight: 600; }
+    .opt-row input[type=checkbox] {
+      width: 17px; height: 17px; accent-color: var(--accent); cursor: pointer;
+    }
+    .opt-slider-block { display: flex; flex-direction: column; gap: 5px; }
+    .opt-slider-head {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 12px; font-weight: 600; color: #cbd8ea;
+    }
+    .opt-slider-head span:last-child {
+      color: #fff; font-weight: 800; font-variant-numeric: tabular-nums;
+    }
+    input[type=range].ui-range {
+      width: 100%; accent-color: var(--accent); height: 6px; cursor: pointer;
+      touch-action: pan-x;
+    }
+    .opt-divider { height: 1px; background: rgba(255,255,255,0.1); }
+
+    /* ---- 3D Measure Banner & Floating Labels ---- */
+    .measure-banner {
+      position: fixed;
+      top: calc(max(10px, env(safe-area-inset-top)) + 90px);
+      left: 50%; transform: translateX(-50%);
+      z-index: 36;
+      padding: 9px 15px; border-radius: 18px;
+      background: rgba(12, 18, 30, 0.92);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 189, 248, 0.65);
+      box-shadow: 0 10px 28px rgba(0,0,0,0.5);
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      max-width: calc(100vw - 24px);
+      text-align: center;
+    }
+    .measure-main {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center;
+      font-size: 12.5px; font-weight: 700; color: #e0f2fe;
+    }
+    .measure-val { color: #38bdf8; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .measure-sub { font-size: 11px; color: var(--muted); }
+    .mini-btn {
+      padding: 4px 10px; border-radius: 11px;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.1);
+      color: #fff; font-size: 11.5px; font-weight: 700; cursor: pointer;
+    }
+    .mini-btn:hover { background: rgba(255,255,255,0.2); }
+
+    /* ---- 3D Floor Hotspots & Measure Labels Overlay ---- */
+    .overlay-3d {
+      position: fixed; inset: 0; z-index: 15;
+      pointer-events: none; overflow: hidden;
+    }
+    .hotspot-marker {
+      position: absolute; left: 0; top: 0;
+      transform: translate(-50%, -50%);
+      pointer-events: auto; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      touch-action: manipulation;
+    }
+    .hotspot-ring {
+      width: 36px; height: 18px; border-radius: 50%;
+      border: 2.5px solid rgba(255,255,255,0.92);
+      background: radial-gradient(circle, rgba(255, 115, 29, 0.62) 0%, rgba(255, 115, 29, 0.16) 72%, transparent 100%);
+      box-shadow: 0 0 12px rgba(255, 115, 29, 0.7);
+      transition: transform 0.15s, border-color 0.15s;
+    }
+    .hotspot-marker.lvl-e1 .hotspot-ring {
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.62) 0%, rgba(56, 189, 248, 0.16) 72%, transparent 100%);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.7);
+    }
+    .hotspot-marker:hover .hotspot-ring {
+      transform: scale(1.22); border-color: #ffbe7b;
+    }
+    .hotspot-lbl {
+      padding: 2.5px 8px; border-radius: 10px;
+      background: rgba(12, 16, 25, 0.82);
+      border: 1px solid rgba(255,255,255,0.22);
+      color: #fff; font-size: 11px; font-weight: 700;
+      white-space: nowrap;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.45);
+    }
+    .measure-tag-3d {
+      position: absolute; left: 0; top: 0;
+      transform: translate(-50%, -100%);
+      padding: 5px 10px; border-radius: 12px;
+      background: rgba(10, 18, 32, 0.92);
+      border: 1.5px solid #38bdf8;
+      color: #f0f9ff; font-size: 12px; font-weight: 800;
+      white-space: nowrap; pointer-events: none;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.55);
+      text-align: center;
+    }
+    .measure-tag-3d small {
+      display: block; font-size: 9.5px; font-weight: 600; color: #93c5fd; margin-top: 1px;
+    }
+
+    /* ---- Dual Virtual Joysticks ---- */
+    .joysticks-wrap {
+      position: fixed; left: 0; right: 0;
+      bottom: calc(74px + env(safe-area-inset-bottom));
+      z-index: 28; pointer-events: none;
+      display: flex; justify-content: space-between; align-items: flex-end;
+      padding: 0 max(18px, env(safe-area-inset-left));
+    }
+    .joy-zone {
+      pointer-events: auto;
+      width: 114px; height: 114px; border-radius: 50%;
+      background: rgba(14, 19, 30, 0.56);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      border: 2px solid rgba(255,255,255,0.24);
+      position: relative;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+      touch-action: none;
+    }
+    .joy-caption {
+      position: absolute; bottom: -20px; left: 50%; transform: translateX(-50%);
+      font-size: 10.5px; font-weight: 700; color: rgba(238,243,250,0.82);
+      white-space: nowrap; text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+      pointer-events: none;
+    }
+    .joy-knob {
+      width: 44px; height: 44px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #ffa25b 0%, #ff731d 70%, #c84b00 100%);
+      border: 2px solid #fff;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+      pointer-events: none;
+      transform: translate(0px, 0px);
+    }
+
+    /* ---- Bottom Control Dock ---- */
+    .bottom-dock {
+      position: fixed;
+      left: 50%; transform: translateX(-50%);
+      bottom: max(12px, env(safe-area-inset-bottom));
+      z-index: 32;
+      padding: 8px 14px; border-radius: 22px;
+      background: var(--glass-strong);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.55);
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      justify-content: center;
+      max-width: calc(100vw - 20px);
+    }
+    .dock-group {
+      display: inline-flex; align-items: center; gap: 7px; flex-wrap: wrap; justify-content: center;
+    }
+    .dock-slider {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11.5px; color: #c5d3e6; font-weight: 600;
+    }
+    .dock-slider input[type=range] {
+      width: 82px; accent-color: var(--accent); height: 5px; cursor: pointer;
+      touch-action: pan-x;
+    }
+    .dock-val {
+      min-width: 36px; text-align: right; color: #fff; font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .kbd-hint {
+      font-size: 11px; color: var(--muted); padding-left: 4px;
+      border-left: 1px solid rgba(255,255,255,0.14);
+    }
+
+    /* Discreet architectural disclaimer badge */
+    .disclaimer-pill {
+      position: fixed;
+      left: 12px;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      z-index: 20;
+      max-width: 310px;
+      padding: 5px 10px; border-radius: 11px;
+      background: rgba(10, 14, 22, 0.72);
+      border: 1px solid rgba(255,255,255,0.11);
+      color: #9fb1cb; font-size: 10.5px; line-height: 1.35;
+      pointer-events: none;
+    }
+
+    @media (max-width: 1120px) {
+      .disclaimer-pill { display: none; }
+      .kbd-hint { display: none; }
+    }
+    @media (max-width: 720px) {
+      .pill, .btn-ui { height: 33px; padding: 0 9px; font-size: 11.5px; }
+      .seg-btn { height: 27px; padding: 0 8px; font-size: 11px; }
+      .dock-slider input[type=range] { width: 66px; }
+      .joysticks-wrap { bottom: calc(108px + env(safe-area-inset-bottom)); }
+      .joy-zone { width: 98px; height: 98px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D WebGL Canvas Container -->
+  <div id="canvasWrap"></div>
+
+  <!-- 3D Projected Floor Hotspots & Measurements Overlay -->
+  <div id="overlay3d" class="overlay-3d"></div>
+
+  <!-- Loading Gate with MB / % Progress Bar -->
+  <div id="loaderOverlay" class="loader-overlay">
+    <div class="loader-card">
+      <div class="loader-icon">🏗️</div>
+      <div id="loaderTitle" class="loader-title">Modèle Architectural 3D (.GLB)</div>
+      <div id="loaderStage" class="loader-stage">Vérification de l'accès sécurisé…</div>
+      <div class="progress-track">
+        <div id="loaderBarFill" class="progress-fill"></div>
+      </div>
+      <div class="loader-stats">
+        <span id="loaderPct">0 %</span>
+        <span id="loaderBytes">Connexion…</span>
+      </div>
+      <div id="loaderNote" class="loader-note">
+        Relevé photogrammétrique 360° / Gaussian Splatting 2026 faisant foi sur les plans 2021 · Cotes indicatives sans mètre laser.
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Navigation & Mode Controls -->
+  <div id="topHud" class="topbar hidden">
+    <div class="toprow">
+      <div class="top-left">
+        <a class="pill" href="index.html" title="Retour au portail">← Portail</a>
+        <div class="pill"><span style="color:var(--accent-soft)">3D</span> <span id="activeLocLabel">Vue Drone</span></div>
+      </div>
+
+      <div class="top-center">
+        <!-- Main Switch: Exterior Drone vs Interior Eye-Level 1.65m -->
+        <div class="seg-group" role="group" aria-label="Mode de caméra">
+          <button id="btnModeDrone" type="button" class="seg-btn active">🛸 Extérieur (Drone)</button>
+          <button id="btnModeInterior" type="button" class="seg-btn">🚶 Intérieur (1,65 m)</button>
+        </div>
+
+        <!-- Instant Show / Hide Furniture Button -->
+        <button id="btnToggleFurniture" type="button" class="btn-ui furn-on" title="Afficher ou masquer instantanément les meubles">
+          🪑 Meubles : Affichés
+        </button>
+
+        <!-- Cutaway / Dollhouse Floor Selector -->
+        <div class="seg-group" role="group" aria-label="Coupe d'étages">
+          <button id="btnCutFull" type="button" class="seg-btn active" title="Maison complète avec toitures">🏠 Complète</button>
+          <button id="btnCutE1" type="button" class="seg-btn" title="1er Étage visible sans toiture principale">📐 1er Étage</button>
+          <button id="btnCutRdc" type="button" class="seg-btn" title="Rez-de-Chaussée en coupe maquette">📐 Coupe RDC</button>
+        </div>
+      </div>
+
+      <div class="top-right">
+        <button id="btnMeasure" type="button" class="btn-ui" title="Mesurer une distance point-à-point en mètres">📏 Mètre 3D</button>
+        <button id="btnOptions" type="button" class="btn-ui" title="Calques, ensoleillement, zoom et options">⚙️ Options</button>
+        <button id="btnFullscreen" type="button" class="btn-ui" title="Plein écran">⛶</button>
+        <button id="compassBtn" type="button" class="compass-btn" title="Nord réel (côté rue) — Cliquer pour orienter au Nord">
+          <svg id="compassSvg" class="compass-svg" viewBox="0 0 40 40">
+            <circle cx="20" cy="20" r="18" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.5"/>
+            <polygon points="20,4 15.5,20 24.5,20" fill="#ef4444"/>
+            <polygon points="20,36 15.5,20 24.5,20" fill="#cbd5e1"/>
+            <circle cx="20" cy="20" r="2.3" fill="#0f172a" stroke="#fff" stroke-width="1"/>
+            <text x="20" y="13.5" text-anchor="middle" fill="#fff" font-size="6.5" font-weight="800" font-family="sans-serif">N</text>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Second Row: Contextual Camera Presets & Categorized Room Teleportation -->
+    <div id="navStrip" class="nav-bar"></div>
+  </div>
+
+  <!-- Active 3D Tape Measure Banner -->
+  <div id="measureBanner" class="measure-banner hidden">
+    <div class="measure-main">
+      <span id="measureStatusTxt">📏 Cliquez sur un 1er point 3D puis un 2e point</span>
+      <span id="measureReadout" class="measure-val"></span>
+      <button id="btnClearMeasures" type="button" class="mini-btn">🗑 Effacer</button>
+      <button id="btnCloseMeasure" type="button" class="mini-btn">✕ Fermer</button>
+    </div>
+    <div class="measure-sub">Cote indicative photogrammétrie 2026 (sans mètre laser)</div>
+  </div>
+
+  <!-- Right Collapsible Options & Layer Drawer -->
+  <div id="optionsDrawer" class="options-drawer hidden">
+    <div>
+      <div class="opt-sec-title">Calques &amp; Maçonnerie</div>
+      <div class="opt-row">
+        <label for="chkFurniture">🪑 Mobilier amovible</label>
+        <input id="chkFurniture" type="checkbox" checked />
+      </div>
+      <div class="opt-row">
+        <label for="chkFixtures">🚿 Équipements fixes (Cuisine / SDB)</label>
+        <input id="chkFixtures" type="checkbox" checked />
+      </div>
+      <div class="opt-row">
+        <label for="chkVegetation">🌴 Végétation extérieure</label>
+        <input id="chkVegetation" type="checkbox" checked />
+      </div>
+      <div class="opt-row">
+        <label for="chkTerrain">🏞️ Terrain &amp; Aménagements ext.</label>
+        <input id="chkTerrain" type="checkbox" checked />
+      </div>
+      <div class="opt-row">
+        <label for="chkHotspots">📍 Repères de pièces au sol (3D)</label>
+        <input id="chkHotspots" type="checkbox" checked />
+      </div>
+    </div>
+
+    <div class="opt-divider"></div>
+
+    <div class="opt-slider-block">
+      <div class="opt-sec-title">Éclairage Solaire &amp; Ombres</div>
+      <div class="opt-slider-head">
+        <span>☀️ Heure du jour</span>
+        <span id="valSunHour">14h30</span>
+      </div>
+      <input id="rngSunHour" class="ui-range" type="range" min="7" max="20" step="0.25" value="14.5" />
+      <div class="opt-row" style="margin-top:4px">
+        <label for="chkShadows">Ombres portées solaires</label>
+        <input id="chkShadows" type="checkbox" checked />
+      </div>
+    </div>
+
+    <div class="opt-divider"></div>
+
+    <div class="opt-slider-block">
+      <div class="opt-sec-title">Caméra &amp; Champ de vision</div>
+      <div class="opt-slider-head">
+        <span>🔍 Zoom / Champ (FOV)</span>
+        <span id="valFov">62°</span>
+      </div>
+      <input id="rngFov" class="ui-range" type="range" min="35" max="95" step="1" value="62" />
+
+      <div class="opt-row" style="margin-top:4px">
+        <label for="chkLockEye">🔒 Verrouiller hauteur d'œil (1,65 m)</label>
+        <input id="chkLockEye" type="checkbox" checked />
+      </div>
+      <div id="freeEyeSliderWrap" class="opt-slider-block hidden">
+        <div class="opt-slider-head">
+          <span>↕ Altitude caméra libre</span>
+          <span id="valFreeEyeY">1,65 m</span>
+        </div>
+        <input id="rngFreeEyeY" class="ui-range" type="range" min="0.5" max="8.0" step="0.05" value="1.65" />
+      </div>
+    </div>
+
+    <div class="opt-divider"></div>
+
+    <div style="display:flex; gap:8px;">
+      <button id="btnResetView" type="button" class="btn-ui" style="flex:1; height:34px;">↺ Réinitialiser la vue</button>
+      <button id="btnCloseOptions" type="button" class="btn-ui" style="height:34px;">Fermer</button>
+    </div>
+  </div>
+
+  <!-- Dual Virtual Touch Joysticks (Interior / Game Controls) -->
+  <div id="joysticksWrap" class="joysticks-wrap hidden">
+    <div id="joyMoveZone" class="joy-zone">
+      <div id="joyMoveKnob" class="joy-knob"></div>
+      <span class="joy-caption">Déplacement</span>
+    </div>
+    <div id="joyLookZone" class="joy-zone">
+      <div id="joyLookKnob" class="joy-knob"></div>
+      <span class="joy-caption">Regard 360°</span>
+    </div>
+  </div>
+
+  <!-- Bottom Contextual Dock -->
+  <div id="bottomDock" class="bottom-dock hidden">
+    <!-- Drone Mode Controls -->
+    <div id="dockDrone" class="dock-group">
+      <button id="btnDroneAuto" type="button" class="btn-ui">▶ Vol Drone Auto</button>
+      <div class="dock-slider">
+        <span>Vitesse</span>
+        <input id="rngDroneSpeed" type="range" min="2" max="45" step="1" value="14" />
+        <span id="valDroneSpeed" class="dock-val">14°/s</span>
+      </div>
+      <div class="dock-slider">
+        <span>Rayon</span>
+        <input id="rngDroneRadius" type="range" min="6" max="40" step="0.5" value="25" />
+        <span id="valDroneRadius" class="dock-val">25 m</span>
+      </div>
+      <div class="dock-slider">
+        <span>Altitude</span>
+        <input id="rngDroneAlt" type="range" min="2" max="30" step="0.5" value="15" />
+        <span id="valDroneAlt" class="dock-val">15 m</span>
+      </div>
+    </div>
+
+    <!-- Interior Mode Controls -->
+    <div id="dockInterior" class="dock-group hidden">
+      <button id="btnSpin360" type="button" class="btn-ui">🔄 Tour 360°</button>
+      <div class="dock-slider">
+        <span>Vitesse</span>
+        <input id="rngSpinSpeed" type="range" min="2" max="36" step="1" value="10" />
+        <span id="valSpinSpeed" class="dock-val">10°/s</span>
+      </div>
+      <button id="btnJoysticks" type="button" class="btn-ui" title="Activer le double joystick tactile">🎮 Joysticks</button>
+      <button id="btnHeightLockQuick" type="button" class="btn-ui active" title="Basculer hauteur verrouillée 1,65 m / hauteur libre">🔒 1,65 m</button>
+      <span class="kbd-hint">ZQSD / Flèches · Double-clic sol = marcher</span>
+    </div>
+  </div>
+
+  <div id="disclaimerPill" class="disclaimer-pill hidden">
+    Relevé photogrammétrique 360°/3DGS 2026 faisant foi sur les plans 2021 · Cotes indicatives sans mètre laser.
+  </div>
+
+  <script type="module">
+    import * as THREE from './three_lib/three.module.js';
+    import { GLTFLoader } from './three_lib/GLTFLoader.js';
+    import { OrbitControls } from './three_lib/OrbitControls.js';
+
+    const SUPABASE_URL = 'https://xdtmhigtcmvkkyhnjxkv.supabase.co';
+    const PUBLISHABLE_KEY = 'sb_publishable_OsXSTmrQWZtqqHIu431YEQ_m5AbzMC7';
+    const EYE_HEIGHT_M = 1.65;
+
+    // UI Elements
+    const loaderOverlay = document.getElementById('loaderOverlay');
+    const loaderStage = document.getElementById('loaderStage');
+    const loaderBarFill = document.getElementById('loaderBarFill');
+    const loaderPct = document.getElementById('loaderPct');
+    const loaderBytes = document.getElementById('loaderBytes');
+    const topHud = document.getElementById('topHud');
+    const bottomDock = document.getElementById('bottomDock');
+    const disclaimerPill = document.getElementById('disclaimerPill');
+    const activeLocLabel = document.getElementById('activeLocLabel');
+    const navStrip = document.getElementById('navStrip');
+    const overlay3d = document.getElementById('overlay3d');
+    const compassSvg = document.getElementById('compassSvg');
+
+    function setProgress(pct, stageText, bytesText) {
+      if (stageText) loaderStage.textContent = stageText;
+      if (pct !== null && Number.isFinite(pct)) {
+        const clamped = Math.max(2, Math.min(100, pct));
+        loaderBarFill.style.width = clamped.toFixed(1) + '%';
+        loaderPct.textContent = Math.round(clamped) + ' %';
+      }
+      if (bytesText) loaderBytes.textContent = bytesText;
+    }
+
+    // =========================================================================
+    // 1. AUTHENTICATION & MANIFEST / GLB STREAMING
+    // =========================================================================
+    async function loadConfigurationAndModel() {
+      // Support offline local mirror if window.__LOCAL_GLB_CONFIG__ is injected
+      if (window.__LOCAL_GLB_CONFIG__) {
+        const cfg = window.__LOCAL_GLB_CONFIG__;
+        const buf = await fetchGlbWithProgress(cfg.localGlbUrl || './my_first_plan.glb');
+        return { cfg, buf };
+      }
+
+      if (!window.supabase) {
+        location.replace('index.html');
+        throw new Error('Client Supabase absent');
+      }
+      const sb = window.supabase.createClient(SUPABASE_URL, PUBLISHABLE_KEY, {
+        auth: { persistSession: true, autoRefreshToken: true }
+      });
+      const { data: { session } } = await sb.auth.getSession();
+      const loginTs = Number(localStorage.getItem('visite3d_login_ts') || '0');
+      if (!session || (loginTs > 0 && (Date.now() - loginTs) > 30 * 86400 * 1000)) {
+        location.replace('index.html');
+        throw new Error('Redirection authentification');
+      }
+
+      setProgress(5, 'Chargement de la configuration privée…', 'Authentifié');
+      const { data: row, error: mfErr } = await sb
+        .from('tour_manifest')
+        .select('payload')
+        .eq('slug', 'portal')
+        .single();
+
+      if (mfErr || !row?.payload) {
+        location.replace('index.html');
+        throw new Error('Manifeste inaccessible');
+      }
+
+      const cfg = row.payload.modele3d || buildGenericFallbackConfig();
+      if (cfg.viewerTitle) document.title = cfg.viewerTitle;
+      if (cfg.disclaimer) {
+        document.getElementById('loaderNote').textContent = cfg.disclaimer;
+        disclaimerPill.textContent = cfg.disclaimer;
+      }
+
+      const glbPath = cfg.glbPath || 'models/my_first_plan.glb';
+      setProgress(8, 'Génération du lien chiffré temporaire…', 'Supabase Storage');
+      const { data: signed, error: sErr } = await sb.storage
+        .from('maison-private')
+        .createSignedUrl(glbPath, 7200);
+
+      if (sErr || !signed?.signedUrl) {
+        throw new Error('Impossible de signer le modèle 3D : ' + (sErr?.message || 'URL introuvable'));
+      }
+
+      const buf = await fetchGlbWithProgress(signed.signedUrl);
+      return { cfg, buf };
+    }
+
+    async function fetchGlbWithProgress(url) {
+      setProgress(10, 'Téléchargement du modèle architectural 3D (.GLB)…', '0,0 Mo');
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      const total = Number(resp.headers.get('content-length') || 0);
+
+      if (resp.body && resp.body.getReader) {
+        const reader = resp.body.getReader();
+        const chunks = [];
+        let loaded = 0;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          loaded += value.byteLength;
+          const mbLoaded = (loaded / 1048576).toFixed(1).replace('.', ',');
+          if (total > 0) {
+            const mbTotal = (total / 1048576).toFixed(1).replace('.', ',');
+            const pct = 10 + (loaded / total) * 80;
+            setProgress(pct, 'Téléchargement du modèle architectural 3D (.GLB)…', `${mbLoaded} / ${mbTotal} Mo`);
+          } else {
+            const approxPct = Math.min(88, 10 + (loaded / (44 * 1048576)) * 78);
+            setProgress(approxPct, 'Téléchargement du modèle architectural 3D (.GLB)…', `${mbLoaded} Mo reçus`);
+          }
+        }
+        const out = new Uint8Array(loaded);
+        let offset = 0;
+        for (const c of chunks) {
+          out.set(c, offset);
+          offset += c.byteLength;
+        }
+        return out.buffer;
+      }
+
+      const ab = await resp.arrayBuffer();
+      const mb = (ab.byteLength / 1048576).toFixed(1).replace('.', ',');
+      setProgress(90, 'Modèle 3D reçu, préparation WebGL…', `${mb} Mo`);
+      return ab;
+    }
+
+    function buildGenericFallbackConfig() {
+      return {
+        viewerTitle: 'Modèle Architectural 3D (.GLB)',
+        glbPath: 'models/my_first_plan.glb',
+        northVectorXZ: [0, 1],
+        droneTarget: [0, 1.8, -0.5],
+        dronePresets: [
+          { slug: 'global', title: 'Vue Drone Globale', pos: [22, 16, 21], target: [0.5, 2.0, -0.8] },
+          { slug: 'west', title: 'Façade Ouest & Extérieurs', pos: [20, 15, -13], target: [9.5, 0.8, 1.5] },
+          { slug: 'south', title: 'Façade Sud', pos: [-1.5, 11, -22], target: [-1.5, 1.8, -3.5] },
+          { slug: 'north', title: 'Façade Nord & Entrée', pos: [-2.5, 8, 23], target: [-1.0, 2.0, 2.5] },
+          { slug: 'roof_terrace', title: 'Toit-Terrasse', pos: [14, 11, 9], target: [5.5, 3.3, 1.5] }
+        ],
+        rooms: []
+      };
+    }
+
+    // =========================================================================
+    // 2. THREE.JS ENGINE, SKY, SOLAR SHADOWS & GROUP BINDER
+    // =========================================================================
+    const canvasWrap = document.getElementById('canvasWrap');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.06;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    canvasWrap.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.08, 350);
+    camera.position.set(22, 16, 21);
+
+    const orbit = new OrbitControls(camera, renderer.domElement);
+    orbit.enableDamping = true;
+    orbit.dampingFactor = 0.075;
+    orbit.maxPolarAngle = Math.PI * 0.492;
+    orbit.minDistance = 2.5;
+    orbit.maxDistance = 68;
+    orbit.target.set(0.5, 2.0, -0.8);
+
+    // Procedural Sky Gradient & Soft Architectural Environment Reflection
+    const skyCanvas = document.createElement('canvas');
+    skyCanvas.width = 512;
+    skyCanvas.height = 256;
+    const skyCtx = skyCanvas.getContext('2d');
+    const skyTex = new THREE.CanvasTexture(skyCanvas);
+    skyTex.mapping = THREE.EquirectangularReflectionMapping;
+    skyTex.colorSpace = THREE.SRGBColorSpace;
+
+    function paintSky(hour) {
+      const noonFactor = Math.max(0, Math.sin(((hour - 6) / 15) * Math.PI));
+      const warm = Math.max(0, 1 - noonFactor * 1.35);
+      const g = skyCtx.createLinearGradient(0, 0, 0, 256);
+      const topCol = warm > 0.35 ? '#5d84b8' : '#6fa3df';
+      const midCol = warm > 0.35 ? '#e8d5c4' : '#dce9f7';
+      const botCol = '#c7d1dc';
+      g.addColorStop(0.0, topCol);
+      g.addColorStop(0.52, midCol);
+      g.addColorStop(0.56, '#d6CFC4');
+      g.addColorStop(1.0, botCol);
+      skyCtx.fillStyle = g;
+      skyCtx.fillRect(0, 0, 512, 256);
+      skyTex.needsUpdate = true;
+    }
+    paintSky(14.5);
+    scene.background = skyTex;
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromEquirectangular(skyTex).texture;
+    if ('environmentIntensity' in scene) scene.environmentIntensity = 0.32;
+
+    // Lights: Hemisphere + Solar Directional with Shadows + Counter Fill + Interior Bounce Lights
+    const hemiLight = new THREE.HemisphereLight('#ffffff', '#e4dfd5', 1.28);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight('#fff5e6', 2.15);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.near = 2;
+    sunLight.shadow.camera.far = 110;
+    const shD = 26;
+    sunLight.shadow.camera.left = -shD;
+    sunLight.shadow.camera.right = shD;
+    sunLight.shadow.camera.top = shD;
+    sunLight.shadow.camera.bottom = -shD;
+    sunLight.shadow.bias = -0.00045;
+    sunLight.shadow.normalBias = 0.022;
+    scene.add(sunLight);
+    scene.add(sunLight.target);
+    sunLight.target.position.set(0, 1.5, 0);
+
+    const counterFill = new THREE.DirectionalLight('#d6e6ff', 0.65);
+    counterFill.position.set(-22, 18, 22);
+    scene.add(counterFill);
+
+    // Subtle interior fill lights so closed-roof interior rooms at 1.65m are bright & natural
+    const interiorFillGroup = new THREE.Group();
+    const fillCoords = [
+      [1.8, 2.35, 0.5, 2.6],
+      [5.5, 2.35, 1.5, 2.2],
+      [-5.0, 2.35, 0.5, 2.4],
+      [-9.8, 2.35, -0.5, 1.8],
+      [1.0, 5.15, 0.5, 2.4],
+      [-0.9, 5.15, -2.5, 2.0],
+      [2.8, 5.15, 2.5, 2.0]
+    ];
+    const interiorPointLights = fillCoords.map(([x, y, z, baseInt]) => {
+      const pl = new THREE.PointLight('#fffaf0', baseInt, 14, 1.25);
+      pl.position.set(x, y, z);
+      pl.userData.baseInt = baseInt;
+      interiorFillGroup.add(pl);
+      return pl;
+    });
+    scene.add(interiorFillGroup);
+
+    function updateSunFromHour(hour) {
+      // In GLB world: North = +Z, South = -Z, East = -X, West = +X
+      const t = (hour - 12.75) / 7.25;
+      const az = t * (Math.PI * 0.64);
+      const dirX = Math.sin(az);
+      const dirZ = -Math.cos(az);
+      const elev = Math.max(0.14, Math.cos(t * Math.PI * 0.45) * 1.08);
+      const R = 44;
+      sunLight.position.set(
+        dirX * Math.cos(elev) * R,
+        Math.sin(elev) * R,
+        dirZ * Math.cos(elev) * R
+      );
+      const warmth = Math.max(0, 1 - Math.sin(((hour - 6.2) / 14.6) * Math.PI));
+      const col = new THREE.Color().setHSL(0.085 - warmth * 0.03, 0.25 + warmth * 0.45, 0.96 - warmth * 0.12);
+      sunLight.color.copy(col);
+      sunLight.intensity = 1.45 + Math.sin(elev) * 0.95;
+      hemiLight.intensity = 0.95 + Math.sin(elev) * 0.42;
+      paintSky(hour);
+
+      const hInt = Math.floor(hour);
+      const mInt = Math.round((hour - hInt) * 60);
+      document.getElementById('valSunHour').textContent = `${String(hInt).padStart(2, '0')}h${String(mInt).padStart(2, '0')}`;
+    }
+
+    // =========================================================================
+    // 3. SCENE GRAPH LAYER CLASSIFICATION & VISIBILITY ENGINE
+    // =========================================================================
+    const layerBuckets = {
+      Structure_RDC: [],
+      Fixtures_RDC: [],
+      Furniture_RDC: [],
+      Structure_E1: [],
+      Fixtures_E1: [],
+      Furniture_E1: [],
+      Roof_E1: [],
+      Roof_RDC_Est: [],
+      Exterior_Terrain_Pool: [],
+      Exterior_Vegetation: [],
+      Parent_E1_Wrappers: []
+    };
+
+    const walkableMeshes = [];
+    const measurableMeshes = [];
+
+    const state = {
+      loaded: false,
+      mode: 'drone',          // 'drone' | 'interior'
+      cutaway: 'full',        // 'full' | 'e1' | 'rdc'
+      showFurniture: true,
+      showFixtures: true,
+      showVegetation: true,
+      showTerrain: true,
+      showHotspots: true,
+      sunHour: 14.5,
+      shadows: true,
+      fov: 60,
+      lockEyeHeight: true,
+      currentFloorY: 0.0,
+      freeEyeY: EYE_HEIGHT_M,
+      droneAuto: false,
+      droneSpeedDeg: 14,
+      droneRadius: 25,
+      droneAlt: 15,
+      droneAngleRad: Math.PI * 0.25,
+      spin360: false,
+      spinSpeedDeg: 10,
+      joysticks: false,
+      levelFilter: 'all',     // 'all' | 'rdc' | 'e1' | 'ext'
+      activeRoomSlug: null,
+      activePresetSlug: 'global',
+      measuring: false
+    };
+
+    // First-person spherical orientation: yaw=0 looks +Z (North), yaw=PI looks -Z (South)
+    let fpYaw = Math.PI;
+    let fpPitch = -0.04;
+
+    function classifyLoadedScene(root) {
+      for (const k of Object.keys(layerBuckets)) layerBuckets[k].length = 0;
+      walkableMeshes.length = 0;
+      measurableMeshes.length = 0;
+
+      const exactKeys = [
+        'Structure_RDC', 'Fixtures_RDC', 'Furniture_RDC',
+        'Structure_E1', 'Fixtures_E1', 'Furniture_E1',
+        'Roof_E1', 'Roof_RDC_Est',
+        'Exterior_Terrain_Pool', 'Exterior_Vegetation'
+      ];
+      const foundExact = new Set();
+
+      root.traverse((obj) => {
+        const nm = obj.name || '';
+        for (const key of exactKeys) {
+          if (nm === key) {
+            layerBuckets[key].push(obj);
+            foundExact.add(key);
+          }
+        }
+        if (/^Level\s*1er/i.test(nm)) {
+          layerBuckets.Parent_E1_Wrappers.push(obj);
+        }
+      });
+
+      // Fallback bindings if an older GLB without all 10 explicit groups is loaded
+      if (foundExact.size === 0) {
+        const fixtureHints = /kitchen|sink|stove|oven|hood|island|shower|bath|tub|toilet|wc|vanity|washbasin|mirror|boiler|heater|pac|ac_|split|radiator|towel/i;
+        const vegHints = /palm|plant|tree|strelitzia|bush|pot/i;
+        root.traverse((obj) => {
+          const nm = obj.name || '';
+          if (nm === 'Roof Upper Hip') layerBuckets.Roof_E1.push(obj);
+          else if (nm === 'Roof West Wing') layerBuckets.Roof_RDC_Est.push(obj);
+          else if (/^Level\s*1er/i.test(nm)) layerBuckets.Structure_E1.push(obj);
+          else if (/^Lot\s/i.test(nm) || /pool/i.test(nm)) layerBuckets.Exterior_Terrain_Pool.push(obj);
+          else if (/^Symbol\s/i.test(nm)) {
+            let isE1 = false;
+            let p = obj.parent;
+            while (p) { if (/1er|E1/i.test(p.name || '')) isE1 = true; p = p.parent; }
+            if (vegHints.test(nm) && !isE1) layerBuckets.Exterior_Vegetation.push(obj);
+            else if (fixtureHints.test(nm)) (isE1 ? layerBuckets.Fixtures_E1 : layerBuckets.Fixtures_RDC).push(obj);
+            else (isE1 ? layerBuckets.Furniture_E1 : layerBuckets.Furniture_RDC).push(obj);
+          }
+        });
+      }
+
+      // Configure mesh shadows & raycast targets
+      root.traverse((obj) => {
+        if (!obj.isMesh) return;
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        let isGlass = false;
+        for (const m of mats) {
+          if (!m) continue;
+          if (m.transparent && m.opacity < 0.75) isGlass = true;
+        }
+        obj.castShadow = !isGlass;
+        obj.receiveShadow = true;
+        measurableMeshes.push(obj);
+
+        // Check if part of structure or terrain for floor double-click & stair height tracking
+        let anc = obj;
+        let isFurn = false;
+        while (anc) {
+          const an = anc.name || '';
+          if (an.startsWith('Furniture_') || an === 'Exterior_Vegetation') { isFurn = true; break; }
+          anc = anc.parent;
+        }
+        if (!isFurn && !isGlass) walkableMeshes.push(obj);
+      });
+    }
+
+    function applyVisibilityState() {
+      const showE1 = state.cutaway !== 'rdc';
+      const setList = (arr, vis) => { for (const o of arr) o.visible = vis; };
+
+      setList(layerBuckets.Parent_E1_Wrappers, showE1);
+      setList(layerBuckets.Structure_RDC, true);
+      setList(layerBuckets.Fixtures_RDC, state.showFixtures);
+      setList(layerBuckets.Furniture_RDC, state.showFurniture);
+
+      setList(layerBuckets.Structure_E1, showE1);
+      setList(layerBuckets.Fixtures_E1, showE1 && state.showFixtures);
+      setList(layerBuckets.Furniture_E1, showE1 && state.showFurniture);
+
+      setList(layerBuckets.Roof_E1, state.cutaway === 'full');
+      setList(layerBuckets.Roof_RDC_Est, showE1);
+
+      setList(layerBuckets.Exterior_Terrain_Pool, state.showTerrain);
+      setList(layerBuckets.Exterior_Vegetation, state.showVegetation);
+
+      // Sync UI buttons & checkboxes
+      const btnFurn = document.getElementById('btnToggleFurniture');
+      btnFurn.textContent = state.showFurniture ? '🪑 Meubles : Affichés' : '🪑 Meubles : Masqués';
+      btnFurn.classList.toggle('furn-on', state.showFurniture);
+      btnFurn.classList.toggle('furn-off', !state.showFurniture);
+
+      document.getElementById('chkFurniture').checked = state.showFurniture;
+      document.getElementById('chkFixtures').checked = state.showFixtures;
+      document.getElementById('chkVegetation').checked = state.showVegetation;
+      document.getElementById('chkTerrain').checked = state.showTerrain;
+      document.getElementById('chkHotspots').checked = state.showHotspots;
+
+      document.getElementById('btnCutFull').classList.toggle('active', state.cutaway === 'full');
+      document.getElementById('btnCutE1').classList.toggle('active', state.cutaway === 'e1');
+      document.getElementById('btnCutRdc').classList.toggle('active', state.cutaway === 'rdc');
+    }
+
+    // =========================================================================
+    // 4. CAMERA TRANSITIONS, DRONE MODE & INTERIOR EYE-LEVEL (1.65 m)
+    // =========================================================================
+    let camTween = null;
+
+    function syncAnglesFromCamera() {
+      const dir = new THREE.Vector3();
+      camera.getWorldDirection(dir);
+      fpPitch = Math.asin(Math.max(-0.98, Math.min(0.98, dir.y)));
+      fpYaw = Math.atan2(dir.x, dir.z);
+    }
+
+    function applyFpLook() {
+      const cp = Math.cos(fpPitch);
+      const tx = camera.position.x + Math.sin(fpYaw) * cp;
+      const ty = camera.position.y + Math.sin(fpPitch);
+      const tz = camera.position.z + Math.cos(fpYaw) * cp;
+      camera.lookAt(tx, ty, tz);
+    }
+
+    function syncDroneSlidersFromCamera() {
+      const dx = camera.position.x - orbit.target.x;
+      const dz = camera.position.z - orbit.target.z;
+      const horizR = Math.max(3, Math.hypot(dx, dz));
+      state.droneRadius = Math.min(45, Math.max(5, horizR));
+      state.droneAlt = Math.min(32, Math.max(1.5, camera.position.y));
+      state.droneAngleRad = Math.atan2(dx, dz);
+
+      document.getElementById('rngDroneRadius').value = state.droneRadius.toFixed(1);
+      document.getElementById('valDroneRadius').textContent = Math.round(state.droneRadius) + ' m';
+      document.getElementById('rngDroneAlt').value = state.droneAlt.toFixed(1);
+      document.getElementById('valDroneAlt').textContent = state.droneAlt.toFixed(1).replace('.0', '') + ' m';
+    }
+
+    function animateCameraTo({ pos, target, fov, duration = 0.85, onDone = null }) {
+      const startPos = camera.position.clone();
+      const dir = new THREE.Vector3();
+      camera.getWorldDirection(dir);
+      const startTarget = state.mode === 'drone'
+        ? orbit.target.clone()
+        : camera.position.clone().addScaledVector(dir, 5.0);
+      const endPos = new THREE.Vector3(...pos);
+      const endTarget = new THREE.Vector3(...target);
+      const startFov = camera.fov;
+      const endFov = fov ?? state.fov;
+
+      if (duration <= 0.01) {
+        camera.position.copy(endPos);
+        camera.fov = endFov;
+        camera.updateProjectionMatrix();
+        state.fov = endFov;
+        updateFovUI(endFov);
+        if (state.mode === 'drone') {
+          orbit.target.copy(endTarget);
+          orbit.update();
+          syncDroneSlidersFromCamera();
+        } else {
+          camera.lookAt(endTarget);
+          syncAnglesFromCamera();
+        }
+        camTween = null;
+        if (onDone) onDone();
+        return;
+      }
+
+      camTween = {
+        t0: performance.now(),
+        durMs: duration * 1000,
+        startPos, endPos,
+        startTarget, endTarget,
+        startFov, endFov,
+        onDone
+      };
+    }
+
+    function updateFovUI(fov) {
+      state.fov = Math.round(fov);
+      camera.fov = state.fov;
+      camera.updateProjectionMatrix();
+      document.getElementById('rngFov').value = String(state.fov);
+      document.getElementById('valFov').textContent = state.fov + '°';
+    }
+
+    function setInteriorLightingBoost(isInterior) {
+      const mult = isInterior ? 1.35 : 0.75;
+      for (const pl of interiorPointLights) {
+        pl.intensity = pl.userData.baseInt * mult;
+      }
+    }
+
+    let appCfg = null;
+    let hotspotEls = [];
+
+    function setMode(newMode, { instant = false, skipCameraMove = false } = {}) {
+      state.mode = newMode;
+      const isDrone = newMode === 'drone';
+
+      document.getElementById('btnModeDrone').classList.toggle('active', isDrone);
+      document.getElementById('btnModeInterior').classList.toggle('active', !isDrone);
+      document.getElementById('dockDrone').classList.toggle('hidden', !isDrone);
+      document.getElementById('dockInterior').classList.toggle('hidden', isDrone);
+      document.getElementById('joysticksWrap').classList.toggle('hidden', isDrone || !state.joysticks);
+
+      orbit.enabled = isDrone;
+      setInteriorLightingBoost(!isDrone);
+
+      if (isDrone) {
+        state.spin360 = false;
+        syncSpinButton();
+        if (!skipCameraMove) {
+          const preset = (appCfg?.dronePresets || [])[0] || { pos: [22, 16, 21], target: [0.5, 2.0, -0.8], title: 'Vue Drone Globale', slug: 'global' };
+          state.activePresetSlug = preset.slug;
+          state.activeRoomSlug = null;
+          activeLocLabel.textContent = preset.title;
+          animateCameraTo({
+            pos: preset.pos,
+            target: preset.target,
+            fov: 60,
+            duration: instant ? 0 : 0.9
+          });
+        }
+      } else {
+        state.droneAuto = false;
+        syncDroneAutoButton();
+        if (!skipCameraMove) {
+          const rooms = appCfg?.rooms || [];
+          const defaultRoom = rooms.find((r) => r.slug === state.activeRoomSlug)
+            || rooms.find((r) => r.slug === 'salon')
+            || rooms[0];
+          if (defaultRoom) {
+            teleportToRoom(defaultRoom.slug, { instant });
+          } else {
+            state.currentFloorY = 0;
+            const eyeY = EYE_HEIGHT_M;
+            activeLocLabel.textContent = 'Intérieur (1,65 m)';
+            animateCameraTo({
+              pos: [1.3, eyeY, -0.3],
+              target: [1.3, eyeY - 0.1, 4.0],
+              fov: 70,
+              duration: instant ? 0 : 0.9
+            });
+          }
+        }
+      }
+      renderNavStrip();
+    }
+
+    function applyDronePreset(slugOrIdx, { instant = false } = {}) {
+      const presets = appCfg?.dronePresets || [];
+      const p = typeof slugOrIdx === 'number'
+        ? presets[slugOrIdx]
+        : presets.find((x) => x.slug === slugOrIdx) || presets[0];
+      if (!p) return;
+
+      if (state.mode !== 'drone') {
+        setMode('drone', { instant: true, skipCameraMove: true });
+      }
+      state.activePresetSlug = p.slug;
+      state.activeRoomSlug = null;
+      activeLocLabel.textContent = p.title;
+      renderNavStrip();
+
+      animateCameraTo({
+        pos: p.pos,
+        target: p.target,
+        fov: p.fov || 60,
+        duration: instant ? 0 : 0.85
+      });
+    }
+
+    function teleportToRoom(slugOrName, { instant = false } = {}) {
+      const rooms = appCfg?.rooms || [];
+      const q = String(slugOrName || '').toLowerCase();
+      const rm = rooms.find((r) => r.slug.toLowerCase() === q || r.name.toLowerCase() === q);
+      if (!rm) return false;
+
+      // If teleporting to a 1st floor room while RDC cutaway hid E1, restore E1 structure automatically
+      if (rm.level === 'e1' && state.cutaway === 'rdc') {
+        state.cutaway = 'full';
+        applyVisibilityState();
+      }
+
+      if (state.mode !== 'interior') {
+        setMode('interior', { instant: true, skipCameraMove: true });
+      }
+
+      state.activeRoomSlug = rm.slug;
+      state.activePresetSlug = null;
+      state.currentFloorY = rm.floorY ?? (rm.level === 'e1' ? 2.90 : 0.0);
+      const eyeY = state.lockEyeHeight ? (state.currentFloorY + EYE_HEIGHT_M) : state.freeEyeY;
+      state.freeEyeY = eyeY;
+      syncFreeEyeUI();
+
+      activeLocLabel.textContent = rm.name;
+      renderNavStrip();
+
+      let target;
+      if (Array.isArray(rm.lookAt) && rm.lookAt.length === 3) {
+        const baseEye = (rm.floorY ?? (rm.level === 'e1' ? 2.90 : 0.0)) + EYE_HEIGHT_M;
+        const dyOffset = eyeY - baseEye;
+        target = [rm.lookAt[0], rm.lookAt[1] + dyOffset, rm.lookAt[2]];
+      } else {
+        const yawRad = ((rm.yawDeg ?? 0) * Math.PI) / 180;
+        const pitchRad = ((rm.pitchDeg ?? -3) * Math.PI) / 180;
+        const lookDist = 4.5;
+        target = [
+          rm.x + Math.sin(yawRad) * Math.cos(pitchRad) * lookDist,
+          eyeY + Math.sin(pitchRad) * lookDist,
+          rm.z + Math.cos(yawRad) * Math.cos(pitchRad) * lookDist
+        ];
+      }
+
+      animateCameraTo({
+        pos: [rm.x, eyeY, rm.z],
+        target,
+        fov: rm.fov || 68,
+        duration: instant ? 0 : 0.85
+      });
+      return true;
+    }
+
+    function setCutaway(cutMode, { adjustCamera = true, instant = false } = {}) {
+      state.cutaway = cutMode;
+      applyVisibilityState();
+
+      if (adjustCamera && state.mode === 'drone') {
+        if (cutMode === 'rdc') {
+          activeLocLabel.textContent = 'Coupe Maquette RDC';
+          animateCameraTo({
+            pos: [2.0, 22.5, 15.5],
+            target: [-0.5, 0.8, -0.6],
+            fov: 52,
+            duration: instant ? 0 : 0.8
+          });
+        } else if (cutMode === 'e1') {
+          activeLocLabel.textContent = 'Coupe 1er Étage (sans toit)';
+          animateCameraTo({
+            pos: [-4.0, 17.5, -14.5],
+            target: [1.8, 3.1, -0.3],
+            fov: 54,
+            duration: instant ? 0 : 0.8
+          });
+        }
+      }
+    }
+
+    // =========================================================================
+    // 5. NAVIGATION BAR & 3D FLOOR HOTSPOTS
+    // =========================================================================
+    function renderNavStrip() {
+      navStrip.innerHTML = '';
+      const presets = appCfg?.dronePresets || [];
+      const rooms = appCfg?.rooms || [];
+
+      if (state.mode === 'drone' && presets.length > 0) {
+        const lbl = document.createElement('span');
+        lbl.className = 'lvl-tag active';
+        lbl.textContent = '🛸 Vues Drone';
+        navStrip.appendChild(lbl);
+
+        for (const p of presets) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'nav-chip preset-chip' + (state.activePresetSlug === p.slug ? ' active' : '');
+          btn.textContent = p.title;
+          btn.addEventListener('click', () => applyDronePreset(p.slug));
+          navStrip.appendChild(btn);
+        }
+
+        if (rooms.length > 0) {
+          const sep = document.createElement('div');
+          sep.className = 'nav-sep';
+          navStrip.appendChild(sep);
+        }
+      }
+
+      if (rooms.length > 0) {
+        const levels = [
+          { id: 'all', label: 'Toutes zones' },
+          { id: 'rdc', label: 'RDC' },
+          { id: 'e1', label: '1er Étage' },
+          { id: 'ext', label: 'Extérieurs' }
+        ];
+        for (const lv of levels) {
+          const tag = document.createElement('button');
+          tag.type = 'button';
+          tag.className = 'lvl-tag' + (state.levelFilter === lv.id ? ' active' : '');
+          tag.textContent = lv.label;
+          tag.addEventListener('click', () => {
+            state.levelFilter = lv.id;
+            renderNavStrip();
+          });
+          navStrip.appendChild(tag);
+        }
+
+        const filtered = state.levelFilter === 'all'
+          ? rooms
+          : rooms.filter((r) => r.level === state.levelFilter);
+
+        for (const rm of filtered) {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'nav-chip' + (state.activeRoomSlug === rm.slug ? ' active' : '');
+          chip.dataset.roomSlug = rm.slug;
+          chip.textContent = rm.name;
+          chip.addEventListener('click', () => teleportToRoom(rm.slug));
+          navStrip.appendChild(chip);
+        }
+      }
+    }
+
+    function buildHotspotsDOM() {
+      for (const h of hotspotEls) h.el.remove();
+      hotspotEls = [];
+      const rooms = appCfg?.rooms || [];
+      for (const rm of rooms) {
+        const el = document.createElement('div');
+        el.className = 'hotspot-marker' + (rm.level === 'e1' ? ' lvl-e1' : '');
+        el.innerHTML = `<div class="hotspot-ring"></div><div class="hotspot-lbl">${rm.name}</div>`;
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          teleportToRoom(rm.slug);
+        });
+        overlay3d.appendChild(el);
+        hotspotEls.push({
+          room: rm,
+          el,
+          pos3d: new THREE.Vector3(rm.x, (rm.floorY ?? (rm.level === 'e1' ? 2.9 : 0)) + 0.08, rm.z)
+        });
+      }
+    }
+
+    const tmpProj = new THREE.Vector3();
+    const losRay = new THREE.Raycaster();
+    const losTarget = new THREE.Vector3();
+    const losDir = new THREE.Vector3();
+
+    function updateProjectedOverlays() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+
+      for (const item of hotspotEls) {
+        const rm = item.room;
+        let vis = state.showHotspots;
+
+        if (vis && state.mode === 'drone') {
+          if (state.cutaway === 'full') {
+            // When roofs are closed, only show exterior & open roof-terrace markers (don't float indoor labels over tiles)
+            vis = (rm.level === 'ext' || rm.slug === 'toit_terrasse');
+          } else if (state.cutaway === 'e1') {
+            vis = (rm.level === 'e1' || rm.level === 'ext');
+          } else if (state.cutaway === 'rdc') {
+            vis = (rm.level === 'rdc' || rm.level === 'ext');
+          }
+        } else if (vis && state.mode === 'interior') {
+          const distXZ = Math.hypot(camera.position.x - rm.x, camera.position.z - rm.z);
+          const rmFloor = rm.floorY ?? (rm.level === 'e1' ? 2.9 : 0);
+          const dy = Math.abs((camera.position.y - EYE_HEIGHT_M) - rmFloor);
+          if (distXZ < 1.15 || dy > 1.7 || distXZ > 15) {
+            vis = false;
+          } else {
+            // Line-of-sight wall occlusion test so markers never bleed through solid walls
+            losTarget.set(rm.x, rmFloor + 1.1, rm.z);
+            losDir.subVectors(losTarget, camera.position);
+            const totalDist = losDir.length();
+            if (totalDist > 0.4) {
+              losDir.divideScalar(totalDist);
+              losRay.set(camera.position, losDir);
+              losRay.far = totalDist - 0.35;
+              const blockers = losRay.intersectObjects(walkableMeshes, false);
+              for (const b of blockers) {
+                let o = b.object, bVis = true;
+                while (o) { if (!o.visible) { bVis = false; break; } o = o.parent; }
+                if (bVis) { vis = false; break; }
+              }
+            }
+          }
+        }
+
+        if (!vis) {
+          item.el.style.display = 'none';
+          continue;
+        }
+        tmpProj.copy(item.pos3d).project(camera);
+        if (tmpProj.z > 1 || tmpProj.z < -1) {
+          item.el.style.display = 'none';
+          continue;
+        }
+        const sx = (tmpProj.x * 0.5 + 0.5) * w;
+        const sy = (-tmpProj.y * 0.5 + 0.5) * h;
+        if (sx < -40 || sx > w + 40 || sy < 78 || sy > h - 65) {
+          item.el.style.display = 'none';
+          continue;
+        }
+        item.el.style.display = 'flex';
+        item.el.style.left = sx.toFixed(1) + 'px';
+        item.el.style.top = sy.toFixed(1) + 'px';
+      }
+
+      // Project 3D measurement labels
+      for (const m of measureItems) {
+        if (!m.labelEl) continue;
+        tmpProj.copy(m.mid).project(camera);
+        if (tmpProj.z > 1 || tmpProj.z < -1) {
+          m.labelEl.style.display = 'none';
+          continue;
+        }
+        const sx = (tmpProj.x * 0.5 + 0.5) * w;
+        const sy = (-tmpProj.y * 0.5 + 0.5) * h;
+        m.labelEl.style.display = 'block';
+        m.labelEl.style.left = sx.toFixed(1) + 'px';
+        m.labelEl.style.top = sy.toFixed(1) + 'px';
+      }
+    }
+
+    // =========================================================================
+    // 6. 3D TAPE MEASURE TOOL (POINT-TO-POINT RAYCASTER)
+    // =========================================================================
+    const raycaster = new THREE.Raycaster();
+    const measureGroup = new THREE.Group();
+    scene.add(measureGroup);
+    let pendingMeasurePt = null;
+    let pendingMarkerMesh = null;
+    const measureItems = [];
+
+    const dotGeo = new THREE.SphereGeometry(0.075, 16, 16);
+    const dotMatA = new THREE.MeshBasicMaterial({ color: '#38bdf8', depthTest: false });
+    const dotMatB = new THREE.MeshBasicMaterial({ color: '#ff731d', depthTest: false });
+    const lineMat = new THREE.LineBasicMaterial({ color: '#38bdf8', depthTest: false, linewidth: 2 });
+
+    function setMeasureMode(active) {
+      state.measuring = active;
+      document.body.classList.toggle('measure-cursor', active);
+      document.getElementById('btnMeasure').classList.toggle('active', active);
+      document.getElementById('measureBanner').classList.toggle('hidden', !active && measureItems.length === 0);
+      if (!active && pendingMarkerMesh) {
+        measureGroup.remove(pendingMarkerMesh);
+        pendingMarkerMesh = null;
+        pendingMeasurePt = null;
+      }
+      updateMeasureBannerText();
+    }
+
+    function updateMeasureBannerText() {
+      const stEl = document.getElementById('measureStatusTxt');
+      const rdEl = document.getElementById('measureReadout');
+      if (state.measuring) {
+        stEl.textContent = pendingMeasurePt
+          ? '📏 Point 1 posé — cliquez sur le 2e point 3D'
+          : '📏 Cliquez sur deux points 3D pour mesurer';
+      } else {
+        stEl.textContent = '📏 Mesure 3D';
+      }
+      if (measureItems.length > 0) {
+        const last = measureItems[measureItems.length - 1];
+        rdEl.textContent = `${last.dist.toFixed(2).replace('.', ',')} m (H: ${last.horiz.toFixed(2).replace('.', ',')} m · V: ${last.vert.toFixed(2).replace('.', ',')} m)`;
+      } else {
+        rdEl.textContent = '';
+      }
+    }
+
+    function addMeasurementSegment(p1, p2) {
+      const v1 = p1.isVector3 ? p1.clone() : new THREE.Vector3(...p1);
+      const v2 = p2.isVector3 ? p2.clone() : new THREE.Vector3(...p2);
+      const dist = v1.distanceTo(v2);
+      const horiz = Math.hypot(v2.x - v1.x, v2.z - v1.z);
+      const vert = Math.abs(v2.y - v1.y);
+      const mid = v1.clone().add(v2).multiplyScalar(0.5);
+
+      const m1 = new THREE.Mesh(dotGeo, dotMatA);
+      m1.position.copy(v1);
+      m1.renderOrder = 999;
+      const m2 = new THREE.Mesh(dotGeo, dotMatB);
+      m2.position.copy(v2);
+      m2.renderOrder = 999;
+
+      const lGeo = new THREE.BufferGeometry().setFromPoints([v1, v2]);
+      const line = new THREE.Line(lGeo, lineMat);
+      line.renderOrder = 998;
+
+      measureGroup.add(m1, m2, line);
+
+      const labelEl = document.createElement('div');
+      labelEl.className = 'measure-tag-3d';
+      labelEl.innerHTML = `${dist.toFixed(2).replace('.', ',')} m<small>Cote indicative photogrammétrie 2026</small>`;
+      overlay3d.appendChild(labelEl);
+
+      const item = { v1, v2, mid, dist, horiz, vert, meshes: [m1, m2, line], labelEl };
+      measureItems.push(item);
+      document.getElementById('measureBanner').classList.remove('hidden');
+      updateMeasureBannerText();
+      return dist;
+    }
+
+    function clearMeasurements() {
+      for (const it of measureItems) {
+        for (const m of it.meshes) measureGroup.remove(m);
+        if (it.labelEl) it.labelEl.remove();
+      }
+      measureItems.length = 0;
+      if (pendingMarkerMesh) {
+        measureGroup.remove(pendingMarkerMesh);
+        pendingMarkerMesh = null;
+      }
+      pendingMeasurePt = null;
+      updateMeasureBannerText();
+      if (!state.measuring) {
+        document.getElementById('measureBanner').classList.add('hidden');
+      }
+    }
+
+    function raycastVisiblePoint(clientX, clientY, meshPool) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      const ndc = new THREE.Vector2(
+        ((clientX - rect.left) / rect.width) * 2 - 1,
+        -((clientY - rect.top) / rect.height) * 2 + 1
+      );
+      raycaster.setFromCamera(ndc, camera);
+      const hits = raycaster.intersectObjects(meshPool, false);
+      for (const h of hits) {
+        // Ensure object and all ancestors are visible
+        let o = h.object;
+        let vis = true;
+        while (o) { if (!o.visible) { vis = false; break; } o = o.parent; }
+        if (vis) return h;
+      }
+      return null;
+    }
+
+    // =========================================================================
+    // 7. POINTER, KEYBOARD & DUAL VIRTUAL JOYSTICK CONTROLS
+    // =========================================================================
+    let fpDragging = false;
+    let lastPtrX = 0, lastPtrY = 0;
+    let downPtrX = 0, downPtrY = 0;
+    let pinchStartDist = 0, pinchStartFov = 70;
+
+    const canvasEl = renderer.domElement;
+
+    canvasEl.addEventListener('mousedown', (e) => {
+      downPtrX = e.clientX;
+      downPtrY = e.clientY;
+      if (state.mode === 'interior' && e.button === 0) {
+        fpDragging = true;
+        lastPtrX = e.clientX;
+        lastPtrY = e.clientY;
+      }
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!fpDragging || state.mode !== 'interior') return;
+      const dx = e.clientX - lastPtrX;
+      const dy = e.clientY - lastPtrY;
+      lastPtrX = e.clientX;
+      lastPtrY = e.clientY;
+      const sens = (state.fov / 70) * 0.0034;
+      fpYaw += dx * sens;
+      fpPitch = Math.max(-1.42, Math.min(1.42, fpPitch + dy * sens));
+      camTween = null;
+      applyFpLook();
+    });
+
+    window.addEventListener('mouseup', (e) => {
+      fpDragging = false;
+      const moved = Math.hypot(e.clientX - downPtrX, e.clientY - downPtrY);
+      if (state.measuring && moved < 5 && e.target === canvasEl) {
+        const hit = raycastVisiblePoint(e.clientX, e.clientY, measurableMeshes);
+        if (hit) {
+          if (!pendingMeasurePt) {
+            pendingMeasurePt = hit.point.clone();
+            pendingMarkerMesh = new THREE.Mesh(dotGeo, dotMatA);
+            pendingMarkerMesh.position.copy(pendingMeasurePt);
+            pendingMarkerMesh.renderOrder = 999;
+            measureGroup.add(pendingMarkerMesh);
+            updateMeasureBannerText();
+          } else {
+            const pA = pendingMeasurePt;
+            measureGroup.remove(pendingMarkerMesh);
+            pendingMarkerMesh = null;
+            pendingMeasurePt = null;
+            addMeasurementSegment(pA, hit.point);
+          }
+        }
+      }
+    });
+
+    // Double-click on floor slab to walk smoothly to that exact point at 1.65 m eye height
+    canvasEl.addEventListener('dblclick', (e) => {
+      if (state.measuring) return;
+      const hit = raycastVisiblePoint(e.clientX, e.clientY, walkableMeshes);
+      if (!hit) return;
+      const worldNormal = hit.face
+        ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld)
+        : new THREE.Vector3(0, 1, 0);
+      if (worldNormal.y < 0.55) return; // Only teleport onto horizontal floor/terrace/stair surfaces
+
+      if (state.mode !== 'interior') {
+        setMode('interior', { instant: true, skipCameraMove: true });
+      }
+      state.currentFloorY = hit.point.y;
+      const targetEyeY = state.lockEyeHeight ? (hit.point.y + EYE_HEIGHT_M) : state.freeEyeY;
+      const dir = new THREE.Vector3();
+      camera.getWorldDirection(dir);
+      dir.y = -0.04;
+      dir.normalize();
+      animateCameraTo({
+        pos: [hit.point.x, targetEyeY, hit.point.z],
+        target: [hit.point.x + dir.x * 4, targetEyeY + dir.y * 4, hit.point.z + dir.z * 4],
+        fov: state.fov,
+        duration: 0.72
+      });
+    });
+
+    // Touch rotation & pinch zoom in Interior mode
+    canvasEl.addEventListener('touchstart', (e) => {
+      if (state.mode !== 'interior') return;
+      if (e.touches.length === 1) {
+        fpDragging = true;
+        lastPtrX = e.touches[0].clientX;
+        lastPtrY = e.touches[0].clientY;
+        downPtrX = lastPtrX;
+        downPtrY = lastPtrY;
+      } else if (e.touches.length === 2) {
+        fpDragging = false;
+        pinchStartDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        pinchStartFov = state.fov;
+      }
+    }, { passive: true });
+
+    canvasEl.addEventListener('touchmove', (e) => {
+      if (state.mode !== 'interior') return;
+      if (e.touches.length === 1 && fpDragging) {
+        const dx = e.touches[0].clientX - lastPtrX;
+        const dy = e.touches[0].clientY - lastPtrY;
+        lastPtrX = e.touches[0].clientX;
+        lastPtrY = e.touches[0].clientY;
+        const sens = (state.fov / 70) * 0.004;
+        fpYaw += dx * sens;
+        fpPitch = Math.max(-1.42, Math.min(1.42, fpPitch + dy * sens));
+        camTween = null;
+        applyFpLook();
+      } else if (e.touches.length === 2 && pinchStartDist > 10) {
+        const d = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        const nextFov = Math.max(35, Math.min(95, pinchStartFov * (pinchStartDist / Math.max(10, d))));
+        updateFovUI(nextFov);
+      }
+    }, { passive: true });
+
+    canvasEl.addEventListener('touchend', () => { fpDragging = false; pinchStartDist = 0; });
+
+    canvasEl.addEventListener('wheel', (e) => {
+      if (state.mode !== 'interior') return;
+      e.preventDefault();
+      updateFovUI(Math.max(35, Math.min(95, state.fov + (e.deltaY > 0 ? 3 : -3))));
+    }, { passive: false });
+
+    orbit.addEventListener('start', () => {
+      camTween = null;
+    });
+    orbit.addEventListener('change', () => {
+      if (state.mode === 'drone' && !state.droneAuto && !camTween) {
+        syncDroneSlidersFromCamera();
+      }
+    });
+
+    // Keyboard movement (ZQSD + WASD + Arrows)
+    const keysDown = new Set();
+    window.addEventListener('keydown', (e) => {
+      if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+      keysDown.add(e.code);
+      keysDown.add((e.key || '').toLowerCase());
+    });
+    window.addEventListener('keyup', (e) => {
+      keysDown.delete(e.code);
+      keysDown.delete((e.key || '').toLowerCase());
+    });
+    window.addEventListener('blur', () => keysDown.clear());
+
+    // Dual Virtual Joysticks implementation
+    const joyState = { moveX: 0, moveY: 0, lookX: 0, lookY: 0 };
+
+    function bindVirtualJoystick(zoneEl, knobEl, onVec) {
+      let activeId = null;
+      const maxR = 36;
+
+      const updateFromEvent = (e) => {
+        const rect = zoneEl.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        let dx = e.clientX - cx;
+        let dy = e.clientY - cy;
+        const len = Math.hypot(dx, dy);
+        if (len > maxR) {
+          dx = (dx / len) * maxR;
+          dy = (dy / len) * maxR;
+        }
+        knobEl.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+        onVec(dx / maxR, dy / maxR);
+      };
+
+      zoneEl.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        activeId = e.pointerId;
+        zoneEl.setPointerCapture(activeId);
+        camTween = null;
+        updateFromEvent(e);
+      });
+      zoneEl.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== activeId) return;
+        updateFromEvent(e);
+      });
+      const release = (e) => {
+        if (e.pointerId !== activeId) return;
+        activeId = null;
+        knobEl.style.transform = 'translate(0px, 0px)';
+        onVec(0, 0);
+      };
+      zoneEl.addEventListener('pointerup', release);
+      zoneEl.addEventListener('pointercancel', release);
+    }
+
+    bindVirtualJoystick(
+      document.getElementById('joyMoveZone'),
+      document.getElementById('joyMoveKnob'),
+      (nx, ny) => { joyState.moveX = nx; joyState.moveY = ny; }
+    );
+    bindVirtualJoystick(
+      document.getElementById('joyLookZone'),
+      document.getElementById('joyLookKnob'),
+      (nx, ny) => { joyState.lookX = nx; joyState.lookY = ny; }
+    );
+
+    // Downward floor raycast so walking up stairs or terraces tracks 1.65 m eye height smoothly
+    const downRay = new THREE.Raycaster();
+    const downDir = new THREE.Vector3(0, -1, 0);
+    function trackFloorHeightWhileWalking(dt) {
+      if (!state.lockEyeHeight) return;
+      downRay.set(new THREE.Vector3(camera.position.x, camera.position.y - 0.35, camera.position.z), downDir);
+      downRay.far = 3.2;
+      const hits = downRay.intersectObjects(walkableMeshes, false);
+      for (const h of hits) {
+        let o = h.object, vis = true;
+        while (o) { if (!o.visible) { vis = false; break; } o = o.parent; }
+        if (!vis) continue;
+        const n = h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
+        if (n.y > 0.55) {
+          const floorY = h.point.y;
+          if (Math.abs(floorY - state.currentFloorY) < 1.35) {
+            state.currentFloorY += (floorY - state.currentFloorY) * Math.min(1, dt * 10);
+          }
+          break;
+        }
+      }
+      camera.position.y = state.currentFloorY + EYE_HEIGHT_M;
+    }
+
+    // =========================================================================
+    // 8. UI CONTROLS BINDING
+    // =========================================================================
+    document.getElementById('btnModeDrone').addEventListener('click', () => setMode('drone'));
+    document.getElementById('btnModeInterior').addEventListener('click', () => setMode('interior'));
+
+    function setFurnitureVisible(vis) {
+      state.showFurniture = Boolean(vis);
+      applyVisibilityState();
+    }
+    function setFixturesVisible(vis) {
+      state.showFixtures = Boolean(vis);
+      applyVisibilityState();
+    }
+
+    document.getElementById('btnToggleFurniture').addEventListener('click', () => {
+      setFurnitureVisible(!state.showFurniture);
+    });
+    document.getElementById('chkFurniture').addEventListener('change', (e) => setFurnitureVisible(e.target.checked));
+    document.getElementById('chkFixtures').addEventListener('change', (e) => setFixturesVisible(e.target.checked));
+    document.getElementById('chkVegetation').addEventListener('change', (e) => {
+      state.showVegetation = e.target.checked;
+      applyVisibilityState();
+    });
+    document.getElementById('chkTerrain').addEventListener('change', (e) => {
+      state.showTerrain = e.target.checked;
+      applyVisibilityState();
+    });
+    document.getElementById('chkHotspots').addEventListener('change', (e) => {
+      state.showHotspots = e.target.checked;
+    });
+
+    document.getElementById('btnCutFull').addEventListener('click', () => setCutaway('full'));
+    document.getElementById('btnCutE1').addEventListener('click', () => setCutaway('e1'));
+    document.getElementById('btnCutRdc').addEventListener('click', () => setCutaway('rdc'));
+
+    // Measure tool buttons
+    document.getElementById('btnMeasure').addEventListener('click', () => setMeasureMode(!state.measuring));
+    document.getElementById('btnClearMeasures').addEventListener('click', clearMeasurements);
+    document.getElementById('btnCloseMeasure').addEventListener('click', () => setMeasureMode(false));
+
+    // Options drawer
+    const optionsDrawer = document.getElementById('optionsDrawer');
+    document.getElementById('btnOptions').addEventListener('click', () => {
+      const open = optionsDrawer.classList.toggle('hidden');
+      document.getElementById('btnOptions').classList.toggle('active', !open);
+    });
+    document.getElementById('btnCloseOptions').addEventListener('click', () => {
+      optionsDrawer.classList.add('hidden');
+      document.getElementById('btnOptions').classList.remove('active');
+    });
+
+    // Sun & Shadows
+    document.getElementById('rngSunHour').addEventListener('input', (e) => {
+      state.sunHour = Number(e.target.value);
+      updateSunFromHour(state.sunHour);
+    });
+    document.getElementById('chkShadows').addEventListener('change', (e) => {
+      state.shadows = e.target.checked;
+      renderer.shadowMap.enabled = state.shadows;
+      sunLight.castShadow = state.shadows;
+      scene.traverse((o) => { if (o.isMesh && o.material) o.material.needsUpdate = true; });
+    });
+
+    // FOV
+    document.getElementById('rngFov').addEventListener('input', (e) => {
+      updateFovUI(Number(e.target.value));
+    });
+
+    // Eye-Height Lock (1.65 m) vs Free Height
+    function syncFreeEyeUI() {
+      const locked = state.lockEyeHeight;
+      document.getElementById('chkLockEye').checked = locked;
+      document.getElementById('freeEyeSliderWrap').classList.toggle('hidden', locked);
+      const qBtn = document.getElementById('btnHeightLockQuick');
+      qBtn.classList.toggle('active', locked);
+      qBtn.textContent = locked ? '🔒 1,65 m' : '🔓 Hauteur libre';
+      document.getElementById('rngFreeEyeY').value = state.freeEyeY.toFixed(2);
+      document.getElementById('valFreeEyeY').textContent = state.freeEyeY.toFixed(2).replace('.', ',') + ' m';
+      if (locked && state.mode === 'interior') {
+        camera.position.y = state.currentFloorY + EYE_HEIGHT_M;
+        applyFpLook();
+      }
+    }
+
+    document.getElementById('chkLockEye').addEventListener('change', (e) => {
+      state.lockEyeHeight = e.target.checked;
+      state.freeEyeY = camera.position.y;
+      syncFreeEyeUI();
+    });
+    document.getElementById('btnHeightLockQuick').addEventListener('click', () => {
+      state.lockEyeHeight = !state.lockEyeHeight;
+      state.freeEyeY = camera.position.y;
+      syncFreeEyeUI();
+    });
+    document.getElementById('rngFreeEyeY').addEventListener('input', (e) => {
+      state.freeEyeY = Number(e.target.value);
+      document.getElementById('valFreeEyeY').textContent = state.freeEyeY.toFixed(2).replace('.', ',') + ' m';
+      if (!state.lockEyeHeight && state.mode === 'interior') {
+        camera.position.y = state.freeEyeY;
+        applyFpLook();
+      }
+    });
+
+    // Drone Auto-Orbit Controls
+    function syncDroneAutoButton() {
+      const btn = document.getElementById('btnDroneAuto');
+      btn.classList.toggle('active', state.droneAuto);
+      btn.textContent = state.droneAuto ? '⏸ Pause Drone' : '▶ Vol Drone Auto';
+    }
+    document.getElementById('btnDroneAuto').addEventListener('click', () => {
+      if (!state.droneAuto) syncDroneSlidersFromCamera();
+      state.droneAuto = !state.droneAuto;
+      camTween = null;
+      syncDroneAutoButton();
+    });
+    document.getElementById('rngDroneSpeed').addEventListener('input', (e) => {
+      state.droneSpeedDeg = Number(e.target.value);
+      document.getElementById('valDroneSpeed').textContent = state.droneSpeedDeg + '°/s';
+    });
+    document.getElementById('rngDroneRadius').addEventListener('input', (e) => {
+      state.droneRadius = Number(e.target.value);
+      document.getElementById('valDroneRadius').textContent = Math.round(state.droneRadius) + ' m';
+      if (state.mode === 'drone') {
+        camTween = null;
+        camera.position.x = orbit.target.x + Math.sin(state.droneAngleRad) * state.droneRadius;
+        camera.position.z = orbit.target.z + Math.cos(state.droneAngleRad) * state.droneRadius;
+        orbit.update();
+      }
+    });
+    document.getElementById('rngDroneAlt').addEventListener('input', (e) => {
+      state.droneAlt = Number(e.target.value);
+      document.getElementById('valDroneAlt').textContent = state.droneAlt.toFixed(1).replace('.0', '') + ' m';
+      if (state.mode === 'drone') {
+        camTween = null;
+        camera.position.y = state.droneAlt;
+        orbit.update();
+      }
+    });
+
+    // Interior 360° Slow Spin & Joysticks
+    function syncSpinButton() {
+      const btn = document.getElementById('btnSpin360');
+      btn.classList.toggle('active', state.spin360);
+      btn.textContent = state.spin360 ? '⏸ Pause 360°' : '🔄 Tour 360°';
+    }
+    document.getElementById('btnSpin360').addEventListener('click', () => {
+      state.spin360 = !state.spin360;
+      camTween = null;
+      syncSpinButton();
+    });
+    document.getElementById('rngSpinSpeed').addEventListener('input', (e) => {
+      state.spinSpeedDeg = Number(e.target.value);
+      document.getElementById('valSpinSpeed').textContent = state.spinSpeedDeg + '°/s';
+    });
+    document.getElementById('btnJoysticks').addEventListener('click', () => {
+      state.joysticks = !state.joysticks;
+      document.getElementById('btnJoysticks').classList.toggle('active', state.joysticks);
+      document.getElementById('joysticksWrap').classList.toggle('hidden', state.mode !== 'interior' || !state.joysticks);
+    });
+
+    // Compass Click -> Align Camera Looking True North (+Z)
+    document.getElementById('compassBtn').addEventListener('click', () => {
+      if (state.mode === 'interior') {
+        animateCameraTo({
+          pos: [camera.position.x, camera.position.y, camera.position.z],
+          target: [camera.position.x, camera.position.y, camera.position.z + 6],
+          fov: state.fov,
+          duration: 0.55
+        });
+      } else {
+        const r = state.droneRadius || 24;
+        animateCameraTo({
+          pos: [orbit.target.x, state.droneAlt || 14, orbit.target.z - r],
+          target: [orbit.target.x, orbit.target.y, orbit.target.z],
+          fov: state.fov,
+          duration: 0.7
+        });
+      }
+    });
+
+    // Fullscreen & Reset
+    document.getElementById('btnFullscreen').addEventListener('click', () => {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen?.();
+    });
+
+    document.getElementById('btnResetView').addEventListener('click', () => {
+      state.cutaway = 'full';
+      state.showFurniture = true;
+      state.showFixtures = true;
+      state.showVegetation = true;
+      state.showTerrain = true;
+      state.sunHour = 14.5;
+      document.getElementById('rngSunHour').value = '14.5';
+      updateSunFromHour(14.5);
+      clearMeasurements();
+      setMeasureMode(false);
+      applyVisibilityState();
+      setMode('drone');
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =========================================================================
+    // 9. MAIN ANIMATION LOOP (60 FPS)
+    // =========================================================================
+    const worldDir = new THREE.Vector3();
+    let lastTime = performance.now();
+
+    function tick(now) {
+      const dt = Math.min(0.08, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (camTween) {
+        const u = Math.min(1, (now - camTween.t0) / Math.max(1, camTween.durMs));
+        // Smooth cubic ease-in-out
+        const ease = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+        camera.position.lerpVectors(camTween.startPos, camTween.endPos, ease);
+        const curTarget = new THREE.Vector3().lerpVectors(camTween.startTarget, camTween.endTarget, ease);
+        camera.fov = camTween.startFov + (camTween.endFov - camTween.startFov) * ease;
+        camera.updateProjectionMatrix();
+
+        if (state.mode === 'drone') {
+          orbit.target.copy(curTarget);
+          orbit.update();
+        } else {
+          camera.lookAt(curTarget);
+          syncAnglesFromCamera();
+        }
+
+        if (u >= 1) {
+          const doneCb = camTween.onDone;
+          camTween = null;
+          state.fov = Math.round(camera.fov);
+          updateFovUI(state.fov);
+          if (state.mode === 'drone') syncDroneSlidersFromCamera();
+          if (doneCb) doneCb();
+        }
+      } else if (state.mode === 'drone') {
+        if (state.droneAuto) {
+          state.droneAngleRad += ((state.droneSpeedDeg * Math.PI) / 180) * dt;
+          camera.position.x = orbit.target.x + Math.sin(state.droneAngleRad) * state.droneRadius;
+          camera.position.z = orbit.target.z + Math.cos(state.droneAngleRad) * state.droneRadius;
+          camera.position.y = state.droneAlt;
+        }
+        orbit.update();
+      } else if (state.mode === 'interior') {
+        // 360° gentle in-place tour
+        if (state.spin360 && !fpDragging && Math.abs(joyState.lookX) < 0.02) {
+          fpYaw -= ((state.spinSpeedDeg * Math.PI) / 180) * dt;
+        }
+
+        // Virtual right joystick look
+        if (Math.abs(joyState.lookX) > 0.01 || Math.abs(joyState.lookY) > 0.01) {
+          const lookSpd = 1.65;
+          fpYaw -= joyState.lookX * lookSpd * dt;
+          fpPitch = Math.max(-1.42, Math.min(1.42, fpPitch - joyState.lookY * 1.25 * dt));
+        }
+
+        // Keyboard + Left virtual joystick movement
+        let fwd = 0, right = 0;
+        if (keysDown.has('KeyW') || keysDown.has('ArrowUp') || keysDown.has('z') || keysDown.has('w')) fwd += 1;
+        if (keysDown.has('KeyS') || keysDown.has('ArrowDown') || keysDown.has('s')) fwd -= 1;
+        if (keysDown.has('KeyD') || keysDown.has('ArrowRight') || keysDown.has('d')) right += 1;
+        if (keysDown.has('KeyA') || keysDown.has('ArrowLeft') || keysDown.has('q') || keysDown.has('a')) right -= 1;
+
+        fwd -= joyState.moveY;
+        right += joyState.moveX;
+
+        if (Math.abs(fwd) > 0.01 || Math.abs(right) > 0.01) {
+          const norm = Math.hypot(fwd, right);
+          if (norm > 1) { fwd /= norm; right /= norm; }
+          const fast = (keysDown.has('ShiftLeft') || keysDown.has('ShiftRight')) ? 1.85 : 1.0;
+          const speed = 3.1 * fast;
+          // Forward = (sin(yaw), 0, cos(yaw)), Right = (-cos(yaw), 0, sin(yaw))
+          const fx = Math.sin(fpYaw), fz = Math.cos(fpYaw);
+          const rx = -Math.cos(fpYaw), rz = Math.sin(fpYaw);
+          camera.position.x += (fx * fwd + rx * right) * speed * dt;
+          camera.position.z += (fz * fwd + rz * right) * speed * dt;
+          trackFloorHeightWhileWalking(dt);
+        }
+
+        if (!state.lockEyeHeight) {
+          if (keysDown.has('KeyE') || keysDown.has('PageUp')) {
+            state.freeEyeY = Math.min(8.0, state.freeEyeY + 1.8 * dt);
+            camera.position.y = state.freeEyeY;
+            syncFreeEyeUI();
+          }
+          if (keysDown.has('KeyC') || keysDown.has('PageDown')) {
+            state.freeEyeY = Math.max(0.5, state.freeEyeY - 1.8 * dt);
+            camera.position.y = state.freeEyeY;
+            syncFreeEyeUI();
+          }
+        }
+
+        applyFpLook();
+      }
+
+      // Dynamic North Compass rotation: North in GLB world is +Z (or cfg.northVectorXZ)
+      camera.getWorldDirection(worldDir);
+      const nVec = appCfg?.northVectorXZ || [0, 1];
+      const northYaw = Math.atan2(nVec[0], nVec[1]);
+      const camYaw = Math.atan2(worldDir.x, worldDir.z);
+      const compassDeg = ((camYaw - northYaw) * 180) / Math.PI;
+      compassSvg.style.transform = `rotate(${compassDeg.toFixed(1)}deg)`;
+
+      if (state.loaded) {
+        updateProjectedOverlays();
+        renderer.render(scene, camera);
+      }
+
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+
+    // =========================================================================
+    // 10. BOOTSTRAP & PUBLIC PROGRAMMATIC HANDLE FOR E2E VERIFICATION
+    // =========================================================================
+    (async () => {
+      try {
+        const { cfg, buf } = await loadConfigurationAndModel();
+        appCfg = cfg;
+        updateSunFromHour(state.sunHour);
+
+        setProgress(93, 'Décodage géométrique Three.js & ombres solaires…', 'Analyse .GLB');
+        const loader = new GLTFLoader();
+        const gltf = await new Promise((resolve, reject) => {
+          loader.parse(buf, '', resolve, reject);
+        });
+
+        scene.add(gltf.scene);
+        gltf.scene.updateMatrixWorld(true);
+        classifyLoadedScene(gltf.scene);
+        applyVisibilityState();
+        buildHotspotsDOM();
+
+        // Apply URL query parameters (?view=drone|interior, ?cut=full|e1|rdc, ?nofurn=1, ?room=..., ?preset=...)
+        const params = new URLSearchParams(location.search);
+        if (params.get('nofurn') === '1' || params.get('meubles') === '0') {
+          setFurnitureVisible(false);
+        }
+        const cutParam = params.get('cut');
+        if (cutParam && ['full', 'e1', 'rdc'].includes(cutParam)) {
+          state.cutaway = cutParam;
+          applyVisibilityState();
+        }
+
+        const roomParam = params.get('room');
+        const presetParam = params.get('preset');
+        const viewParam = params.get('view');
+
+        if (roomParam) {
+          teleportToRoom(roomParam, { instant: true });
+        } else if (viewParam === 'interior') {
+          setMode('interior', { instant: true });
+        } else {
+          setMode('drone', { instant: true, skipCameraMove: Boolean(presetParam || cutParam === 'rdc' || cutParam === 'e1') });
+          if (presetParam) applyDronePreset(presetParam, { instant: true });
+          else if (cutParam === 'rdc' || cutParam === 'e1') setCutaway(cutParam, { adjustCamera: true, instant: true });
+        }
+
+        state.loaded = true;
+        setProgress(100, 'Prêt !', '100 %');
+
+        // Expose clean API for automated verification & external controls
+        window.__glbViewer = {
+          loaded: true,
+          state,
+          camera,
+          scene,
+          renderer,
+          groups: Object.fromEntries(Object.entries(layerBuckets).map(([k, v]) => [k, v.length])),
+          setMode: (m, opts) => setMode(m, opts),
+          setCutaway: (c, opts) => setCutaway(c, opts),
+          setFurnitureVisible,
+          setFixturesVisible,
+          teleportToRoom: (slug, opts) => teleportToRoom(slug, opts),
+          applyDronePreset: (slug, opts) => applyDronePreset(slug, opts),
+          setSunHour: (h) => { state.sunHour = h; document.getElementById('rngSunHour').value = String(h); updateSunFromHour(h); },
+          setMeasureMode,
+          measureBetween: (p1, p2) => addMeasurementSegment(p1, p2),
+          clearMeasurements
+        };
+
+        topHud.classList.remove('hidden');
+        bottomDock.classList.remove('hidden');
+        disclaimerPill.classList.remove('hidden');
+        loaderOverlay.style.opacity = '0';
+        setTimeout(() => loaderOverlay.classList.add('hidden'), 320);
+      } catch (err) {
+        console.error('[modele3d]', err);
+        loaderStage.textContent = 'Erreur : ' + (err?.message || String(err));
+        loaderBarFill.style.background = '#ef4444';
+      }
+    })();
+  </script>
+</body>
+</html>

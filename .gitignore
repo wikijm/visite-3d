@@ -1,0 +1,9 @@
+*.glb
+*.sog
+*.spz
+*.ply
+*.mp4
+*.env
+*.env.*
+*secret*
+*token*
